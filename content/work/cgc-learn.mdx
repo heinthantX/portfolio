@@ -1,0 +1,86 @@
+---
+title: "CGC Learn"
+slug: "cgc-learn"
+summary: "A mobile-first platform that helps young people with wellbeing, career skills and learning."
+outcome: "A wellbeing, career and learning platform for young people. I build the backend, and worked on the admin app and the learning site."
+date: "2026-12-19"
+cover: "/media/work-cgc-learn.avif"
+tags:
+  - "back-end"
+  - "front-end"
+  - "devops"
+stack:
+  - "NestJS"
+  - "GraphQL"
+  - "Prisma"
+  - "MongoDB"
+  - "PowerSync"
+  - "Redis"
+  - "BullMQ"
+  - "Next.js"
+  - "Kubernetes"
+role: "Backend and Front-End Engineer"
+timeline: "Aug 2024 – now"
+links:
+  - label: "Product page"
+    href: "https://www.digithouse.co/en/productDetail?id=cgc"
+featured: true
+order: 3
+mock: false
+---
+
+## Problem
+
+Many young people have a phone but little support when they look for a job or feel low. CGC Learn puts a daily mood check, self-help exercises, career tools and courses into one app.
+
+It is a client project of Digit House, the company I work for.
+
+## Constraints
+
+> **Constraint:** The app is made for young people in rural areas, so it has to stay useful when the network is slow or gone.
+
+- The content changes often, and people who do not write code must be able to change it.
+- A course page needs a lot of data at once: modules, sections, quizzes and the learner's progress.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    App[Mobile app] --> API[Main API: NestJS and GraphQL]
+    App -- offline data --> Sync[PowerSync]
+    Sync --> DB[(MongoDB)]
+    Admin[Admin app: Next.js] --> API
+    API --> DB
+    Learn[Learning site: Next.js] --> LAPI[Learning API: NestJS]
+    LAPI -- checks the sign-in --> API
+    LAPI --> LDB[(MongoDB)]
+    LAPI --> Queue[Redis and BullMQ]
+```
+
+Courses have their own API, so a busy course day and the main app can grow separately.
+
+## What I built
+
+- **Main backend:** sign-in, mood check, journaling, meditation, CV and cover letter tools, interview practice, career roadmaps and jobs. I wrote almost all of it.
+- **Offline sync:** each table lists the fields a phone may write. Everything else is ignored.
+- **Learning backend:** a part of the course API, with course content, faster module loading and certificates.
+- **Admin app:** pages for mood boosters, meditation, yoga, journaling and push notifications, the analytics dashboards, and sign-in with a second factor.
+- **Learning site:** course pages with readable links, rich text and Burmese content.
+
+The mobile app and most of the main website were built by my teammates.
+
+### A module page with 22 queries
+
+Opening one module asked the database 22 times, and the page did that seven times at once. I now read the learner's progress once per request, load only what the page asked for, and let the database join the module in one step.
+
+### Offline changes that fit
+
+A phone can save the same answer twice, or send something the server does not accept. Repeated answers update the first one, and a bad change is skipped, so it does not hold up the changes behind it.
+
+## Results
+
+> **Result:** A module needs 5 queries, down from 22. Seven requests at once went from 2.16 s to 0.58 s, measured on one test machine.
+
+## Stack
+
+NestJS, GraphQL, Prisma and MongoDB in the backend, with Redis and BullMQ for the learning API. PowerSync for offline data. Next.js, Apollo Client and Tailwind in the web apps. Docker, Kubernetes and Prometheus to run it.

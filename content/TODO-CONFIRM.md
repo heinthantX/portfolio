@@ -17,12 +17,13 @@ Everything marked `[MOCK]` or `[CONFIRM]` in one list. Edit `src/content/profile
 
 ## Projects (`content/work/`)
 
-All of these have `mock: true`. They show up in `pnpm dev` with a "Sample" badge and are **hidden in production builds**.
+The first four have `mock: true`. They show up in `pnpm dev` with a "Sample" badge and are **hidden in production builds**.
 
 - [ ] `realtime-order-tracker.mdx`: replace with a real project or delete.
 - [ ] `offline-field-notes.mdx`: replace or delete.
 - [ ] `link-shortener-analytics.mdx`: replace or delete.
 - [ ] `zero-downtime-deploy-pipeline.mdx`: replace or delete.
+- [ ] `justym`, `class-map`, `cgc-learn`, `epic-uni` and `mm-fonts-hub` are real (`mock: false`), written from the commit history. Read each one, and check with Digit House what may be public.
 - [ ] `this-portfolio.mdx` is real (`mock: false`). Read it once and adjust the wording.
 
 ## Notes (`content/notes/`)

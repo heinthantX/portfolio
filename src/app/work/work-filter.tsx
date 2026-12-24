@@ -47,7 +47,9 @@ export function WorkFilter({ items }: WorkFilterProps) {
       {/* Radio-like tag filter button group */}
       <fieldset className="border-0 p-0 m-0 flex flex-wrap items-center gap-2 mb-12">
         <legend className="sr-only">Filter projects by discipline</legend>
-        {TAG_OPTIONS.map((opt) => {
+        {TAG_OPTIONS.filter(
+          ({ value }) => value === "all" || items.some((item) => item.tags.includes(value)),
+        ).map((opt) => {
           const isPressed = activeTag === opt.value;
           return (
             <button

@@ -1,0 +1,76 @@
+---
+title: "MM Fonts Hub"
+slug: "mm-fonts-hub"
+summary: "A marketplace where designers sell Myanmar fonts, and everybody can find, test and download them."
+outcome: "A marketplace for Myanmar fonts. I built a backend for it in 2025: fonts, purchases, designer payouts and guest accounts."
+date: "2025-10-06"
+cover: "/media/work-mm-fonts-hub.avif"
+tags:
+  - "back-end"
+stack:
+  - "NestJS"
+  - "PostgreSQL"
+  - "Drizzle"
+  - "Better Auth"
+  - "Stripe"
+  - "AWS S3"
+  - "Docker"
+role: "Backend Engineer"
+timeline: "Jul – Oct 2025"
+links:
+  - label: "Product page"
+    href: "https://www.digithouse.co/en/productDetail?id=mmfont"
+featured: false
+order: 5
+mock: false
+---
+
+## Problem
+
+Good Myanmar fonts are hard to find, and designers have few places to sell them. MM Fonts Hub brings both sides together: designers upload and sell their fonts, and everybody else can try and download them.
+
+It is a product of Digit House, the company I work for.
+
+## Constraints
+
+> **Constraint:** People must be able to try a paid font before they buy it, but the font file itself must stay private until they have paid.
+
+- Visitors collect favourites before they have an account.
+- Not every buyer has a card, so a payment by bank transfer has to work too.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Web[Marketplace website] --> API[API: NestJS]
+    Admin[Admin and designer pages] --> API
+    API --> PG[(PostgreSQL)]
+    API --> S3[(Font files)]
+    API --> Stripe[Stripe]
+    API --> Mail[Email]
+```
+
+## What I built
+
+- **Fonts and collections:** upload, styles, search and designer pages.
+- **Purchases:** cards through Stripe, and bank transfers that an admin approves.
+- **Payouts:** what each designer earned, and what was already paid out.
+- **Accounts:** guests, buyers, designers and admins, with their own rights.
+
+The website was built by my teammates.
+
+### Try it, but do not take it
+
+The public answer for a paid font never contains the link to its file. A download first checks that the person bought the font or made it.
+
+### From guest to customer
+
+A guest can save favourites and has a history. When they sign up, all of it moves to the new account in one transaction, so it either moves completely or stays where it was.
+
+## Results
+
+> **Result:** One backend for the whole path of a font: upload, preview, purchase, download and the designer's payout.
+
+## Stack
+
+NestJS, PostgreSQL and Drizzle in the backend. Better Auth for accounts, Stripe for cards, AWS S3 for files. Docker to ship it.

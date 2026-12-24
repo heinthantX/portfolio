@@ -1,0 +1,87 @@
+---
+title: "Epic Uni"
+slug: "epic-uni"
+summary: "A practice platform for the PTE English exam, with AI scoring, mock tests and daily challenges."
+outcome: "A practice platform for the PTE English exam. I built the backend, from AI scoring to mock tests, daily challenges and subscriptions."
+date: "2026-12-10"
+cover: "/media/work-epic-uni.avif"
+tags:
+  - "back-end"
+stack:
+  - "NestJS"
+  - "GraphQL"
+  - "Prisma"
+  - "MongoDB"
+  - "Socket.IO"
+  - "Stripe"
+  - "AWS S3"
+  - "Docker"
+role: "Backend Engineer"
+timeline: "Dec 2023 – now"
+links:
+  - label: "Product page"
+    href: "https://www.digithouse.co/en/productDetail?id=epicuni"
+featured: false
+order: 4
+mock: false
+---
+
+## Problem
+
+People who prepare for the PTE exam need a lot of practice, and they need to know their score right after each answer. A teacher cannot listen to every recording. Epic Uni scores speaking and writing by software and shows where to improve.
+
+It is a product of Digit House, the company I work for.
+
+## Constraints
+
+> **Constraint:** Scoring a recording takes time, but a learner who just finished an answer does not want to wait for it.
+
+- A mock test has many answers, and they are not all scored at the same moment.
+- Points and rewards must be counted once, also when the app sends a request twice.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Client[Web and mobile app] --> API[API: NestJS and GraphQL]
+    API --> DB[(MongoDB)]
+    Client -- recordings --> S3[(File storage)]
+    API --> Text[Speech to text]
+    Text --> Score[Scoring]
+    Score --> DB
+    Score -- result is ready --> Live[Socket.IO]
+    Live --> Client
+    API --> Stripe[Stripe subscriptions]
+```
+
+## What I built
+
+I wrote the whole backend:
+
+- **Practice:** the task catalogue for speaking, writing, reading and listening, and saved answers.
+- **Scoring:** speech to text and scores for spoken and written answers.
+- **Mock tests:** full tests with one result at the end.
+- **Motivation:** points, streaks, daily and weekly challenges, and leaderboards.
+- **Accounts:** sign-in with Google and Apple, and subscriptions with Stripe.
+
+The web and mobile apps were built by my teammates.
+
+### Start before the learner asks
+
+Turning speech into text is the slow part. It now starts when the recording is sent, not when the learner opens the score. If they ask too early, the answer is marked as in progress, and the score follows by itself.
+
+### One result for a whole mock test
+
+The last answer can be sent before the first one is scored. The test closes only when all its scores are there, and then the result goes to the app by itself.
+
+### Points are counted once
+
+The database allows each reward only once per learner and reason. A request that comes twice cannot give points twice.
+
+## Results
+
+> **Result:** Learners can go on to the next task while the last one is being scored, and the score appears without a reload.
+
+## Stack
+
+NestJS, GraphQL, Prisma and MongoDB in the backend. Socket.IO for live results, AWS S3 for recordings, Stripe for subscriptions. Docker and GitHub Actions to ship it.

@@ -1,0 +1,88 @@
+---
+title: "Class Map"
+slug: "class-map"
+summary: "An education management system for schools and learning centres in Myanmar, with a mobile app that works offline."
+outcome: "An education management system for schools in Myanmar. I build the backend: offline sync, access rules, messaging and the platform it runs on."
+date: "2026-12-23"
+cover: "/media/work-class-map.avif"
+tags:
+  - "back-end"
+  - "devops"
+stack:
+  - "NestJS"
+  - "PostgreSQL"
+  - "Drizzle"
+  - "Redis"
+  - "PowerSync"
+  - "Socket.IO"
+  - "Kubernetes"
+  - "GitHub Actions"
+role: "Backend Engineer"
+timeline: "May 2026 – now"
+links:
+  - label: "Product page"
+    href: "https://www.digithouse.co/en/productDetail?id=classmap"
+featured: true
+order: 2
+mock: false
+---
+
+## Problem
+
+Schools and learning centres need one place for classes, teachers, daily attendance, development plans and surveys. Teachers do this work on their phones, often without a stable network. The education teams need the same data on the web, up to date and correct.
+
+Class Map is a client project of Digit House, the company I work for.
+
+## Constraints
+
+> **Constraint:** A teacher who takes attendance without a network must never lose it, even when the phone comes back hours later and somebody else has changed the same class.
+
+- Many roles share one system, and each one may only see its own schools.
+- The backend runs in several copies, but a scheduled job must run once.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Phone[Mobile app with a local database] -- changes --> API[API: NestJS]
+    Sync[PowerSync] -- new data --> Phone
+    Admin[Admin web app] --> API
+    API --> PG[(PostgreSQL)]
+    PG --> Sync
+    API --> Redis[(Redis)]
+    API -- live updates --> Admin
+    API --> Push[Push notifications and email]
+```
+
+The phone reads and writes its own local database. PowerSync brings new data down to it, and every change goes up through the API, where the normal access rules apply.
+
+## What I built
+
+I wrote nearly the whole backend:
+
+- **Schools and people:** registration and review of schools and teachers, sign-in and access rules.
+- **Daily work:** classes, attendance, development plans and surveys.
+- **Communication:** forum, chat, and push notifications that can be scheduled.
+- **Running it:** Kubernetes, the CI pipeline and monitoring.
+
+On the web side I worked on sign-in, live updates and deployment. The screens and the mobile app were built by my teammates.
+
+### Two people edit the same class
+
+The server locks the row and compares the time of the edit, not the time it arrived. An old offline change that syncs late cannot overwrite a newer one.
+
+### One bad change must not block the rest
+
+A phone sends its changes in order, so one refused change could block all the others behind it. The server now saves a refused change for a later check and lets the rest through. If the server itself has a problem, the phone keeps the change and tries again.
+
+### Scheduled messages, sent once
+
+When a scheduled push is due, a job claims it first and then sends it to each group once. It writes down every group it has reached. If something fails halfway, the next run tries only the groups that are still missing.
+
+## Results
+
+> **Result:** The attendance list loaded the related data of every matching row to show only six of them. Now it picks the six rows first. In a test with a smaller version of the query, the time went from 309 ms to 27 ms.
+
+## Stack
+
+NestJS, PostgreSQL, Drizzle and Redis in the backend. PowerSync for offline data. Socket.IO for live updates. Docker, Kubernetes and GitHub Actions to ship it.

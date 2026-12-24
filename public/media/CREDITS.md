@@ -14,5 +14,8 @@ Shared AI style line: *"Dark graphite background, isometric technical illustrati
 | work-offline-field-notes | A dark tablet-like slab with layered note cards and a broken then reconnected amber sync line. |
 | work-link-shortener-analytics | A long thin line folding into a short compact link shape, beside small bar-chart columns. |
 
+## Covers of the Digit House products, 2026-12-24
+work-justym, work-class-map, work-cgc-learn, work-epic-uni and work-mm-fonts-hub show the product images from the public pages at https://www.digithouse.co/en/products and https://www.digithouse.co/en/clientProjects, on a dark background. PNG sources: `docs/design/covers-src/`.
+
 ## work-this-portfolio.avif
 Screenshot of this site (hero, Interface chapter), own work. 2026-10-15.

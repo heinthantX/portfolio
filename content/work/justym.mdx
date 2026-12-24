@@ -1,0 +1,92 @@
+---
+title: "JustYM"
+slug: "justym"
+summary: "Travel booking for event tickets and hotel stays, with one cart, local payments and booking vouchers."
+outcome: "A travel platform for event tickets and hotels. I build the backend, the payment service, and much of the web shop and the admin app."
+date: "2026-12-24"
+cover: "/media/work-justym.avif"
+tags:
+  - "back-end"
+  - "front-end"
+  - "devops"
+stack:
+  - "NestJS"
+  - "GraphQL"
+  - "Prisma"
+  - "MongoDB"
+  - "Next.js"
+  - "React"
+  - "Stripe"
+  - "Socket.IO"
+  - "Kubernetes"
+role: "Backend and Front-End Engineer"
+timeline: "Apr 2024 – now"
+links:
+  - label: "Product page"
+    href: "https://www.digithouse.co/en/productDetail?id=justym"
+featured: true
+order: 1
+mock: false
+---
+
+## Problem
+
+Travellers want to book an attraction ticket and a hotel room in one place, and pay the way they pay at home. Behind that one checkout sit several companies: ticket suppliers, hotel suppliers and payment providers. Each of them can be slow, sold out or down at the worst moment.
+
+JustYM is a product of Digit House, the company I work for. It runs on the web and as a mobile app.
+
+## Constraints
+
+> **Constraint:** Once a customer has paid, there are only two good endings: they get what they bought, or they get their money back. Nothing may stay stuck in between.
+
+- Stock and prices belong to the suppliers and change all the time.
+- The same person can check out in two browsers at once.
+- Payment messages can arrive late or twice.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Web[Web shop: Next.js] --> API[Booking API: NestJS and GraphQL]
+    App[Mobile app] --> API
+    Admin[Admin app: React] --> API
+    API --> DB[(MongoDB)]
+    API --> Suppliers[Ticket and hotel suppliers]
+    API --> Pay[Payment service: NestJS]
+    Pay --> Providers[Cards and MMQR]
+    Providers -- webhooks --> Pay
+    Pay -- webhooks --> API
+    API -- live status --> Web
+```
+
+Payments are a separate service. It stores each message from a payment provider before it passes it on, so a message is not lost when another service is down.
+
+## What I built
+
+- **Booking backend:** ticket and hotel search, one cart, checkout, vouchers, reviews and referral rewards. I wrote almost all of this API.
+- **Payment service:** cards and MMQR, refunds, and a small SDK that our other products can use.
+- **Web shop:** hotel search, ticket details, checkout, and a booking list that updates live until the ticket is ready.
+- **Admin app:** a content editor with a review step and a change history, a page for bookings that need a person, and a tool to merge and reorder ticket PDFs.
+- **Running it:** containers, Kubernetes and the CI pipeline.
+
+The mobile app and other parts of the web apps were built by my teammates.
+
+### Two browsers, one cart
+
+Two checkouts of the same cart could both create a booking. Now the first step is to claim the cart items, and only one checkout can win that claim. If a later step fails, the items go back into the cart.
+
+### Paid, but the ticket is not ready
+
+When a supplier cannot issue a paid ticket right away, the booking is held instead of failed. A person can then continue it or refund it. Both actions are safe to repeat: a second click returns the first result and never pays or refunds twice. A job looks for refunds that got stuck and settles them.
+
+### Hotel search in big cities
+
+A search in a big city returns a very large answer. I keep only the fields the page needs, and search in two passes: a quick one that shows most hotels early, and a full one that finishes in the background.
+
+## Results
+
+> **Result:** The stored answer for a big city went from 60 MB to 15 MB, and most hotels are on the page long before the full search is done.
+
+## Stack
+
+NestJS, GraphQL, Prisma and MongoDB in the backend. Next.js, React and TanStack Query in the web apps. Stripe and MMQR for payments. Docker, Kubernetes and GitHub Actions to ship it.

@@ -6,6 +6,11 @@ const IGNORED_ERRORS =
 const HTML_ROUTES = [
   "/",
   "/work",
+  "/work/justym",
+  "/work/class-map",
+  "/work/cgc-learn",
+  "/work/epic-uni",
+  "/work/mm-fonts-hub",
   "/work/this-portfolio",
   "/notes",
   "/resume",

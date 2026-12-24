@@ -8,14 +8,14 @@ import { WorkFilter } from "./work-filter";
 export const metadata: Metadata = {
   title: "Work",
   description:
-    "Production engineering case studies: realtime tracking, offline sync, microservices, and zero-downtime infrastructure.",
+    "Products I build at Digit House: travel booking, education, wellbeing, exam practice and a font marketplace.",
 };
 
 function WorkFilterFallback() {
   return (
     <div className="space-y-8 animate-pulse">
       <div className="flex gap-2">
-        {["All", "Front end", "Back end", "DevOps", "Mobile"].map((label) => (
+        {["All", "Front end", "Back end", "DevOps"].map((label) => (
           <div key={label} className="h-8 w-20 rounded-md border border-line bg-surface" />
         ))}
       </div>
@@ -35,9 +35,8 @@ export default function WorkPage() {
           as="h1"
         />
         <p className="mt-4 max-w-[68ch] text-muted-foreground leading-relaxed">
-          Case studies documenting end-to-end engineering: streaming distributed architectures,
-          offline-first synchronization, high-throughput backend services, and automated deployment
-          pipelines.
+          Products I build at Digit House, mostly the backend and sometimes the screens too: what
+          each one does, which part is mine, and the problems that were hard to solve.
         </p>
       </div>
 

@@ -1,9 +1,9 @@
 import { TAU, type Vec } from "./math";
 import { MAX_PODS } from "./model";
 
-/** The system stands on the y axis: screens on top, then the API gate, the pods and the rows. */
+/** The system stands on the y axis: screens on top, then the API gateway, the pods and the rows. */
 export const Y = { ui: 4.3, api: 1.35, pod: -1.35, db: -4.5 };
-/** The API gate: rate limit, role, schema. */
+/** The API gateway: rate limit, role, schema. */
 export const RINGS = [
   { y: 0.62, r: 2.5 },
   { y: 0, r: 1.95 },

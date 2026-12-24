@@ -13,6 +13,7 @@ import {
 import { Eyebrow, StatusDot } from "@/components/site/primitives";
 import { Button } from "@/components/ui/button";
 import { type HeroLink, registerHero } from "@/features/home-stream/store";
+import { Console, Ticker } from "./Console";
 import { createEngine, type Engine, FIRST_UI, type Ui } from "./engine";
 import css from "./LiveSystem.module.css";
 import { SPANS } from "./readout";
@@ -273,8 +274,13 @@ export function LiveSystem(copy: HeroCopy) {
               ))}
             </div>
             <div data-part="read" className={css.read} />
+            <Ticker />
           </div>
-          <div data-part="log" className={css.log} aria-hidden="true" />
+          <Console />
+          <div data-part="tag" className={css.tag} aria-hidden="true">
+            <span />
+            <span />
+          </div>
           <div data-part="tip" className={css.tip} aria-hidden="true">
             <span />
             <span />

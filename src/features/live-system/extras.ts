@@ -23,6 +23,7 @@ const BOLT_TAIL = 18;
 const MAX_BOLTS = 12;
 export const maxExtras = (small: boolean) =>
   (small ? 34 : 80) * TAIL +
+  2 + // the halos of the hovered and the opened request
   (small ? 300 : 700) +
   OUTBOX_MAX +
   MAX_PODS +
@@ -50,16 +51,19 @@ export function writeExtras(v: Scene, m: Model, c: Palette, scale: number, out: 
     w += STRIDE;
   };
 
-  for (const q of v.trips)
+  for (const q of v.trips) {
+    const marked = v.hover?.trip === q || (q.req !== null && q.req === v.picked);
     for (let k = 0; k < TAIL; k++) {
       const t = q.t - k * 0.017;
       if (t < 0 || t > q.end) continue;
       posAt(q.path, t, at);
       const f = 1 - k / TAIL;
       const color = t < q.turn ? c.amber : q.refused ? c.bad : c.ok;
-      const size = k ? 0.075 * f + 0.02 : q.own ? 0.2 : 0.13;
+      const size = k ? 0.075 * f + 0.02 : q.own || marked ? 0.2 : 0.13;
       put(at.x, at.y, at.z, color, f * f * (k ? 0.75 : 1) * v.s, size * scale);
+      if (marked && !k) put(at.x, at.y, at.z, color, 0.5 * v.s, 1.3);
     }
+  }
   for (const q of v.sparks) put(q.x, q.y, q.z, q.bad ? c.bad : c.amber, q.life, 0.05 * scale);
   const kept = [0, 0];
   for (const { screen } of m.outbox) {

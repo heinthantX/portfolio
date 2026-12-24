@@ -5,14 +5,16 @@ import { createActions } from "./actions";
 import { type Box, createCamera, nameSpace, pointScale, shotFor } from "./camera";
 import { LINE, MAX_LINES, maxExtras, writeExtras, writeLinks } from "./extras";
 import { buildParticles, Y } from "./geometry";
-import { findPart } from "./hit";
-import { clamp, ease, mix, smooth } from "./math";
+import { findPart, findTrip } from "./hit";
+import { createLogView } from "./log-view";
+import { clamp, ease, mix, smooth, type Vec } from "./math";
 import { createModel, type Role } from "./model";
 import { nameTargets } from "./name";
 import { DARK, LIGHT } from "./palette";
 import { STRIDE, stepParticles, tossPod } from "./particles";
-import { describe, readout, trace } from "./readout";
+import { describe, readout, stage as stageOf, trace } from "./readout";
 import { createRenderer } from "./renderer";
+import { posAt } from "./requests";
 import { createScene } from "./scene";
 import { createWheelGate, finishAt } from "./stops";
 import { type Action, LAYER_LABELS, type Line, TOUR, VIEWS } from "./views";
@@ -57,7 +59,8 @@ export interface EngineOptions {
 
 export type Engine = NonNullable<ReturnType<typeof createEngine>>;
 
-const NARROW = "(max-width: 767px)";
+/** a phone held upright; on its side it gets the wide layout */
+const NARROW = "(max-width: 767px) and (aspect-ratio <= 3/2)";
 /** Average frame time (ms) over which the scene drops to half the particles. */
 const SLOW = 24;
 
@@ -83,6 +86,9 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
   const panel = part("panel");
   const tip = part("tip");
   const [tipName, tipHint] = tip.children;
+  const tag = part("tag");
+  const quiet = part("quiet");
+  const [tagName, tagState] = tag.children;
   const labels = all("label");
   const bars = all("bar");
   const spans = all("span");
@@ -133,11 +139,28 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       target.addEventListener(name, fn as EventListener, { signal: stop.signal, passive: false });
   };
 
+  const view = createLogView(m, {
+    part,
+    openers: root.querySelectorAll<HTMLElement>("[data-open-log]"),
+    signal: stop.signal,
+    onPick(req) {
+      v.picked = req;
+      if (!req || !state.touring) return;
+      state.touring = false;
+      publish();
+    },
+    onLayout: () => {
+      stale = true;
+    },
+  });
+
   /* ---------- size ---------- */
   const box: Box = { x: 0, y: 0, w: 1, h: 1, W: 1, H: 1 };
   /** page y of the first stop */
   let top = 0;
   let labelWidths: number[] = [];
+  /** stage y the words of a request stay above, so that they never cover the log */
+  let floor = 0;
   /** the tab changed, and with it the room the panel leaves */
   let stale = false;
 
@@ -151,11 +174,15 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       box.w = box.W - box.x;
       box.y = 108;
       box.h = Math.max(110, p.top - at.top - 94);
+      floor = box.y + box.h;
     } else {
       box.x = p.right - at.left + 24;
       box.w = box.W - box.x - 16;
-      box.y = 56;
-      box.h = box.H - 88;
+      box.y = 70;
+      const docked = view.height();
+      // the console, or the quiet lines, lie under the system
+      box.h = box.H - 102 - (docked ? docked + 4 : quiet.offsetHeight / 2);
+      floor = box.H - 24 - (docked || quiet.offsetHeight);
     }
     link.centre = (box.x + box.w / 2) / box.W;
     labelWidths = labels.map((b) => b.offsetWidth);
@@ -206,7 +233,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       tiltX = (mouse.x / box.W) * 2 - 1;
       tiltY = (mouse.y / box.H) * 2 - 1;
     }
-    const onControl = !!target?.closest("button, a, header, [data-part='panel']");
+    const onControl = !!target?.closest("button, a, header, dialog, [data-part='panel']");
     pointing = (isMouse || mouse.down) && !onControl && stage.contains(target);
     if (mouse.down && Math.hypot(mouse.x - mouse.downX, mouse.y - mouse.downY) > 12)
       mouse.moved = true;
@@ -216,7 +243,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
   on(window, ["pointermove"], track);
   on(stage, ["pointerdown"], (e) => {
     const target = e.target as Element;
-    if (e.button || target.closest("button, a, [data-part='panel']")) return;
+    if (e.button || target.closest("button, a, dialog, [data-part='panel']")) return;
     mouse.down = true;
     track(e);
     mouse.downX = mouse.x;
@@ -234,7 +261,8 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       if (hit) {
         buzz(12);
         state.touring = false;
-        actions.hit(hit);
+        if (hit.trip?.req) view.open({ req: hit.trip.req });
+        else actions.hit(hit);
         publish();
       }
     }
@@ -264,7 +292,10 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
     v.preview = null;
   });
 
-  const find = () => findPart(cam, mouse.x, mouse.y, (i) => m.pods[i].on, coarse);
+  function find() {
+    const over = findPart(cam, mouse.x, mouse.y, (i) => m.pods[i].on, coarse);
+    return findTrip(cam, v.trips, mouse.x, mouse.y, over, coarse) ?? over;
+  }
 
   /** A click or a let-go on the name: a blast, stronger after a long hold. */
   function strikeName() {
@@ -368,7 +399,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
     : interceptWheel(({ deltaY, event }) => {
         if (event.type !== "wheel" || event.ctrlKey || !deltaY) return true;
         // touch devices snap in CSS; a scripted scroll would fight it
-        if (coarse) return "native";
+        if (coarse || (event.target as Element).closest("dialog")) return "native";
         const { pass, to } = gate(deltaY, heroY(), box.H, performance.now());
         if (to !== undefined) goTo(to);
         return pass;
@@ -389,7 +420,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
   on(window, ["keydown"], (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || locked()) return;
     const target = e.target as Element;
-    if (target.closest?.("input, textarea, select, [contenteditable]")) return;
+    if (target.closest?.("input, textarea, select, dialog, [contenteditable]")) return;
     if (e.key === " " && target.closest?.("button, a")) return;
     const y = heroY();
     const down = ["ArrowDown", "PageDown"].includes(e.key) || (e.key === " " && !e.shiftKey);
@@ -407,7 +438,10 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
   let statsIn = 0;
   let tipKey = "";
   let readKey = "";
-  let logKey = "";
+  let logIn = 0;
+  let tagKey = "";
+  let tagWidth = 0;
+  let tagUntil = 0;
   let frames = 0;
   let spent = 0;
 
@@ -421,11 +455,6 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
     part("p95").toggleAttribute("data-hot", !m.offline && m.p95 > 300);
     part("failed").toggleAttribute("data-hot", m.failed > 1);
 
-    const logs = m.logs.join("\n");
-    if (logs !== logKey) {
-      logKey = logs;
-      part("log").replaceChildren(...m.logs.map((line) => element("div", line)));
-    }
     if (!state.tab) {
       for (const [i, s] of trace(m).entries()) {
         setText(spans[i].children[2], s.value);
@@ -478,6 +507,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       const share = state.touring ? clamp(tour.t / TOUR[tour.step].seconds, 0, 1) : 1;
       bar.style.transform = `scaleX(${i === state.tab ? share : 0})`;
     }
+    writeTag();
     if (coarse) return;
     const { hover } = v;
     const words = hover ? describe(m, hover) : null;
@@ -491,6 +521,31 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
     if (!words) return;
     const x = Math.min(mouse.x + 16, box.W - tip.offsetWidth - 12);
     tip.style.transform = `translate(${x}px, ${Math.min(mouse.y + 18, box.H - 44)}px)`;
+  }
+
+  const head: Vec = { x: 0, y: 0, z: 0 };
+  /** The words that travel with a request: the one the visitor opened, or their newest order. */
+  function writeTag() {
+    const q =
+      v.trips.find((t) => t.req && t.req === v.picked) ?? v.trips.findLast((t) => t.own && t.req);
+    if (q?.req && v.s > 0.9) {
+      const words = [`${q.req.method} ${q.req.path}`, stageOf(q)];
+      if (words.join() !== tagKey) {
+        tagKey = words.join();
+        setText(tagName, words[0]);
+        setText(tagState, words[1]);
+        tagWidth = tag.offsetWidth;
+      }
+      posAt(q.path, Math.min(q.t, q.end), head);
+      const { x, y } = cam.project(head.x, head.y, head.z);
+      const left = clamp(x + 14, 8, box.W - tagWidth - 8);
+      // with a tab open, a request can be out of the picture: its words stay at the edge
+      const down = clamp(y - 38, box.y, floor - 34);
+      tag.style.transform = `translate(${left}px, ${down}px)`;
+      // the answer stays for a moment after the request is gone
+      tagUntil = v.hover?.trip === q ? 0 : m.now + 1;
+    }
+    tag.style.opacity = m.now < tagUntil ? "1" : "0";
   }
 
   function slowDown(gap: number) {
@@ -558,6 +613,11 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       statsIn = 0.15;
       writeStats();
     }
+    logIn -= dt;
+    if (logIn <= 0 && v.s > 0.5) {
+      logIn = 0.25;
+      view.write();
+    }
   }
   function draw(dt: number) {
     const colors = v.light ? LIGHT : DARK;
@@ -620,6 +680,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       goTo(box.H || stage.clientHeight);
     },
     destroy() {
+      view.destroy();
       stop.abort();
       cancelAnimationFrame(raf);
       clearTimeout(restTimer);

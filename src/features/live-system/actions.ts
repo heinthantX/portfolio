@@ -1,10 +1,21 @@
 import { RINGS, ROOT, rowNumber, SCREENS, SLOTS, Y } from "./geometry";
 import type { Hit } from "./hit";
+import type { Req } from "./log";
 import type { Vec } from "./math";
-import { type Kept, MAX_PODS, type Model, queryMs, ROWS, type Role } from "./model";
+import { type Kept, MAX_PODS, type Model, ROWS, type Role } from "./model";
 import { type Particles, scatterPod, tossPod } from "./particles";
 import { planLookup, planTrip, posAt } from "./requests";
 import { ringOf, type Scene } from "./scene";
+import {
+  heldLine,
+  lookupLine,
+  movedLine,
+  newRequest,
+  REFUSALS,
+  scans,
+  settle,
+  success,
+} from "./traffic";
 import type { Action, Line } from "./views";
 
 const NEXT_ROLE: Record<Role, Role> = { viewer: "editor", editor: "admin", admin: "viewer" };
@@ -36,32 +47,45 @@ export function createActions(
       ),
       1,
     );
-    if (gone.order) Object.assign(gone.order, { state: "confirmed", ms: Math.round(m.p95) });
+    v.finish(gone);
   }
 
-  /** Sends one request. `own` ones are the visitor's: bigger, and listed as an order. */
+  /**
+   * Sends one request, or keeps it on the device while offline. `own` ones are the visitor's:
+   * bigger, and listed as an order. `req` is one that waited: out of the outbox, or a retry.
+   */
   function send({
     own = false,
     deny = null as number | null,
     screen = rnd() < 0.5 ? 0 : 1,
     order = null as Kept["order"],
+    req = null as Req | null,
   } = {}) {
-    if (m.offline) return m.save(own, screen);
-    const refusedAt = deny === 0 ? 0 : m.role === "viewer" ? 1 : deny;
-    const o = order ?? (own ? m.order("sending") : null);
-    if (v.reduced) {
-      if (!o) return;
-      o.state = refusedAt === null ? "confirmed" : refusedAt === 1 ? "403 refused" : "422 refused";
-      o.ms = Math.round(m.p95);
+    const query = own || deny === 2 || m.offline ? "insert" : undefined;
+    const r = req ?? newRequest({ screen, own, query, bad: deny === 2 }, rnd);
+    if (m.offline) {
+      if (m.save(own, screen, r)) heldLine(m, r);
       return;
     }
+    r.held = false;
+    const refusedAt = deny === 0 ? 0 : m.role === "viewer" && r.method === "POST" ? 1 : deny;
+    const o = order ?? (own ? m.order("sending") : null);
+    if (o) o.state = "sending";
     const pod = m.pick();
-    if (pod < 0 && refusedAt === null) return;
-    if (v.full() && !o) return;
+    const busy = rnd() * 100 < m.overload;
+    if (v.reduced) {
+      // nothing travels: the answer is there at once
+      const status = refusedAt !== null ? REFUSALS[refusedAt] : busy ? 503 : success(r);
+      if (refusedAt === null) r.pod = m.pods[pod].id;
+      settle(m, r, o, status, rnd);
+      return;
+    }
+    if (v.full() && !o && !req) return;
     makeRoom();
     v.button[screen] = Math.max(v.button[screen], 0.3);
-    const plan = planTrip({ screen, deny: refusedAt, pod, indexed: m.indexed, spin: v.spin, rnd });
-    v.trips.push({ t: 0, screen, own: o !== null, order: o, ...plan });
+    const reach = busy ? "busy" : r.cached ? "cache" : scans(m, r) ? "scan" : "row";
+    const plan = planTrip({ screen, deny: refusedAt, pod, reach, spin: v.spin, rnd });
+    v.trips.push({ t: 0, screen, own: o !== null, order: o, req: r, ...plan });
   }
 
   /** The visitor's next request leaves from the other screen, unless they picked one. */
@@ -91,7 +115,10 @@ export function createActions(
   }
 
   function kill(i: number) {
-    const open = v.trips.filter((q) => q.pod === i && q.t < q.out);
+    const here = v.trips.filter((q) => q.pod === i);
+    // these have their answer already, so it is logged before the pod goes
+    for (const q of here) if (q.t >= q.out) v.finish(q);
+    const open = here.filter((q) => q.t < q.out);
     const id = m.kill(i);
     if (!id) {
       say({ text: "That is the last pod standing. Give the others a second to come back." });
@@ -105,12 +132,11 @@ export function createActions(
     for (const q of open) {
       const at = posAt(q.path, q.t, { x: 0, y: 0, z: 0 });
       const from = { at, t: q.t };
-      const { indexed } = m;
-      const route = { screen: q.screen, deny: null, pod: m.pick(), indexed, spin: v.spin };
-      Object.assign(q, planTrip({ ...route, rnd, from }));
+      const { screen, reach } = q;
+      const pod = m.pick();
+      Object.assign(q, planTrip({ screen, deny: null, pod, reach, spin: v.spin, rnd, from }));
+      if (q.req?.pod) movedLine(m, q.req, m.pods[pod].id);
     }
-    m.log(`pod/${id}  killed`);
-    m.log(`retry ${open.length} in flight, 0 lost`);
     const moved = open.length
       ? `Its ${open.length} open request${open.length > 1 ? "s were" : " was"} retried on another pod.`
       : "Its traffic moved to the other pods.";
@@ -133,9 +159,9 @@ export function createActions(
     if (!v.reduced) {
       makeRoom();
       const plan = planLookup(x, z, m.indexed, v.spin);
-      v.trips.push({ t: 0, screen: 0, own: true, order: null, ...plan });
+      v.trips.push({ t: 0, screen: 0, own: true, order: null, req: null, ...plan });
     }
-    m.log(`select  row ${no}  ${queryMs(m.indexed)} ms`);
+    lookupLine(m, no);
     say(
       m.indexed
         ? {
@@ -194,7 +220,6 @@ export function createActions(
         return;
       }
       m.badUntil = m.now + 6;
-      m.log("422  /orders  qty: expected number");
       say({
         lead: "422 at the third ring.",
         text: "The schema check refuses the bad payload and names the field, so it never reaches a handler.",
@@ -205,10 +230,9 @@ export function createActions(
       flood = Array.from({ length: 14 }, (_, k) => k >= 10);
       m.limitedUntil = m.now + 6;
       v.denied[0] = 1;
-      m.log("429  4 of 14 over the limit");
       say({
         lead: "14 requests at once.",
-        text: "The limit is 10, so the last 4 get a 429 at the first ring.",
+        text: "The limit is 10, so the last 4 get a 429 at the first ring. Their app waits a second and sends them again.",
       });
     },
     kill: () => kill(aim() < 0 ? m.pick() : v.target),
@@ -243,8 +267,8 @@ export function createActions(
               text: `Three hops to the right row instead of ${rows} reads.`,
             }
           : {
-              lead: `Every query now reads all ${rows} rows.`,
-              text: "Watch p95. Adding pods won't help much: they all wait on the same scan.",
+              lead: `Listing orders now reads all ${rows} rows.`,
+              text: "Lookups by id stay fast. Watch p95: more pods won't help, the lists all wait on the same scan.",
             },
       );
     },
@@ -276,7 +300,7 @@ export function createActions(
       } else if (h.kind === "pod") kill(h.i);
       else if (h.kind === "slot") addPod(h.i);
       else if (h.kind === "row") lookup(h.x, h.z);
-      else {
+      else if (h.kind === "ring") {
         v.ringKick[h.i] = 1;
         if (h.i === 0) run.flood();
         else if (h.i === 1) setRole(NEXT_ROLE[m.role]);
@@ -322,6 +346,11 @@ export function createActions(
           send();
           nextIn = (m.offline ? 0.45 : m.spiking() ? 0.075 : 0.42) * (0.6 + rnd() * 0.8);
         }
+      }
+      const due = m.offline ? -1 : m.retries.findIndex((r) => r.at <= m.now);
+      if (due >= 0) {
+        const [{ req, order }] = m.retries.splice(due, 1);
+        send({ req, order, screen: req.screen });
       }
       if (!m.offline && m.outbox.length) {
         drainIn -= dt;

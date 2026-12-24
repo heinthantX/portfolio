@@ -1,8 +1,10 @@
 import { RINGS, Y } from "./geometry";
 import type { Hit } from "./hit";
+import type { Req } from "./log";
 import { ease, mix, TAU, type Vec } from "./math";
-import { MAX_PODS, type Model, type OrderState } from "./model";
+import { MAX_PODS, type Model } from "./model";
 import type { Trip, TripEvent } from "./requests";
+import { REFUSALS, settle, success } from "./traffic";
 import type { Action } from "./views";
 
 /** A ring spreading over the screen (x, y) or the disk (x, z as y) since `at`. */
@@ -34,8 +36,6 @@ export interface Spark extends Vec {
   life: number;
   bad: boolean;
 }
-
-const REFUSED: OrderState[] = ["429 refused", "403 refused", "422 refused"];
 
 const keep = <T>(list: T[], item: T, max: number) => {
   list.push(item);
@@ -113,12 +113,18 @@ export function createScene(m: Model, rnd: () => number, { small, reduced }: Dev
     shocks: [] as Shock[],
 
     trips: [] as Trip[],
+    /** the request the visitor opened */
+    picked: null as Req | null,
     sparks: [] as Spark[],
     bolts: [] as Bolt[],
 
     /** Full: no room for another request on screen. */
     full: () => v.trips.length >= maxTrips,
 
+    /** The answer to a request is back on its screen. */
+    finish(q: Trip) {
+      if (q.req && !q.req.status) settle(m, q.req, q.order, q.refused ? 503 : success(q.req), rnd);
+    },
     burst(at: Vec, count: number, bad: boolean, speed: number) {
       if (reduced) return;
       for (let i = 0; i < count; i++) {
@@ -222,7 +228,8 @@ export function createScene(m: Model, rnd: () => number, { small, reduced }: Dev
 
       for (let i = v.trips.length - 1; i >= 0; i--) {
         const q = v.trips[i];
-        q.t += dt;
+        // one under the pointer slows down, so it can be clicked
+        q.t += hover?.trip === q ? dt * 0.15 : dt;
         while (q.events.length && q.t >= q.events[0].t) arrive(q, q.events[0]);
         if (q.t > q.end + 0.3) v.trips.splice(i, 1);
       }
@@ -231,18 +238,17 @@ export function createScene(m: Model, rnd: () => number, { small, reduced }: Dev
 
   function arrive(q: Trip, e: TripEvent) {
     q.events.shift();
-    if (e.kind === "done") {
-      if (!q.order) return;
-      q.order.state = "confirmed";
-      q.order.ms = Math.round(m.p95 * (0.8 + rnd() * 0.2));
-    } else if (e.kind === "ring") v.flash[e.ring] = 1;
+    if (e.kind === "done") v.finish(q);
+    else if (e.kind === "ring") v.flash[e.ring] = 1;
     else if (e.kind === "deny") {
-      if (q.order) q.order.state = REFUSED[e.ring];
+      if (q.req) settle(m, q.req, q.order, REFUSALS[e.ring], rnd);
       v.flash[e.ring] = 1;
       v.denied[e.ring] = 1;
       v.burst({ x: 0, y: Y.api + RINGS[e.ring].y, z: 0 }, small ? 8 : 16, true, 2.4);
-    } else if (e.kind === "pod") v.glow[e.pod] = 1;
-    else if (e.kind === "hit") keep(v.reads, { x: e.x, y: e.z, at: m.now }, 7);
+    } else if (e.kind === "pod") {
+      v.glow[e.pod] = 1;
+      if (q.req) q.req.pod = m.pods[e.pod].id;
+    } else if (e.kind === "hit") keep(v.reads, { x: e.x, y: e.z, at: m.now }, 7);
     else if (!v.scans.length || m.now - v.scans[v.scans.length - 1] > 0.3) keep(v.scans, m.now, 5);
   }
 

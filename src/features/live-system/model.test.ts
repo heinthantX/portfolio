@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/random";
+import { KEEP } from "./log";
 import { CALM_RPS, createModel, load, MAX_PODS, MIN_PODS, OUTBOX_MAX, SPIKE_RPS } from "./model";
 
 type Model = ReturnType<typeof createModel>;
@@ -144,7 +145,7 @@ it("stays sane whatever is pressed, in any order", () => {
     expect(m.p95).toBeLessThanOrEqual(3000);
     expect(m.failed).toBeGreaterThanOrEqual(0);
     expect(m.failed).toBeLessThanOrEqual(100);
-    expect(m.logs.length).toBeLessThanOrEqual(5);
+    expect(m.logs.length).toBeLessThanOrEqual(KEEP);
     expect(m.orders.length).toBeLessThanOrEqual(5);
   }
 });

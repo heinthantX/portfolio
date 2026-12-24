@@ -13,7 +13,14 @@ import {
 } from "./geometry";
 import { planLookup, planTrip, posAt } from "./requests";
 
-const route = { screen: 0, deny: null, pod: 1, indexed: true, spin: 0.4, rnd: mulberry32(5) };
+const route = {
+  screen: 0,
+  deny: null,
+  pod: 1,
+  reach: "row" as const,
+  spin: 0.4,
+  rnd: mulberry32(5),
+};
 const kinds = (plan: ReturnType<typeof planTrip>) => plan.events.map((e) => e.kind).join(" ");
 
 describe("planTrip", () => {
@@ -51,9 +58,20 @@ describe("planTrip", () => {
   });
 
   it("scans the whole disk without an index, which takes longer", () => {
-    const slow = planTrip({ ...route, indexed: false });
+    const slow = planTrip({ ...route, reach: "scan" });
     expect(kinds(slow)).toBe("ring ring ring pod scan done");
     expect(slow.end).toBeGreaterThan(planTrip(route).end + 0.5);
+  });
+
+  it.each([
+    ["cache", false],
+    ["busy", true],
+  ] as const)("turns back at the pod, over the database (%s)", (reach, refused) => {
+    const plan = planTrip({ ...route, reach });
+    expect(kinds(plan)).toBe("ring ring ring pod done");
+    expect(plan.refused).toBe(refused);
+    expect(Math.min(...plan.path.map((s) => s[1]))).toBeGreaterThan(Y.pod - 0.1);
+    expect(plan.end).toBeLessThan(planTrip(route).end);
   });
 
   it("a retry carries on from where the request is", () => {

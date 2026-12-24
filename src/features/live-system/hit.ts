@@ -1,13 +1,16 @@
 import { type Camera, TAN } from "./camera";
 import { PHONE, RINGS, SLOTS, Y } from "./geometry";
 import type { Vec } from "./math";
+import { posAt, type Trip } from "./requests";
 
-export type PartKind = "ui" | "phone" | "pod" | "slot" | "ring" | "row";
+export type PartKind = "ui" | "phone" | "pod" | "slot" | "ring" | "row" | "trip";
 /** A part of the system under the pointer, and the point on it. */
 export interface Hit extends Vec {
   kind: PartKind;
   /** pod slot or ring */
   i: number;
+  /** a request on its way */
+  trip?: Trip;
 }
 
 /**
@@ -53,5 +56,34 @@ export function findPart(
   t = (PHONE.z - ray.o.z) / ray.d.z;
   p = ray.point(t);
   if (Math.abs(p.x - PHONE.x) < 0.66 && Math.abs(p.y - Y.ui) < 1.22) offer(t, "phone", 0, p);
+  return best;
+}
+
+const at: Vec = { x: 0, y: 0, z: 0 };
+/**
+ * The request nearest to a stage px, or null. A pod, slot or screen under the pointer (`over`)
+ * keeps its click unless the pointer is right on the dot, and a finger always means the part.
+ */
+export function findTrip(
+  cam: Camera,
+  trips: Trip[],
+  px: number,
+  py: number,
+  over: Hit | null,
+  coarse: boolean,
+): Hit | null {
+  const solid = over !== null && over.kind !== "ring" && over.kind !== "row";
+  let near = solid ? (coarse ? 0 : 6) : coarse ? 22 : 13;
+  let best: Hit | null = null;
+  for (const q of trips) {
+    // on its screen, or done
+    if (!q.req || q.t < 0.2 || q.t > q.end - 0.15) continue;
+    posAt(q.path, q.t, at);
+    const { x, y } = cam.project(at.x, at.y, at.z);
+    const d = Math.hypot(x - px, y - py);
+    if (d >= near) continue;
+    near = d;
+    best = { kind: "trip", i: 0, x: at.x, y: at.y, z: at.z, trip: q };
+  }
   return best;
 }

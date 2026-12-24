@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/random";
 import { createActions } from "./actions";
+import type { Camera } from "./camera";
 import { buildParticles } from "./geometry";
-import { createModel } from "./model";
+import { findTrip, type Hit } from "./hit";
+import { FILTERS, KEEP, passes, type Req } from "./log";
+import { createModel, type Model } from "./model";
 import { readout, trace } from "./readout";
+import { posAt, type Trip } from "./requests";
 import { createScene } from "./scene";
+import { requestDetails } from "./traffic";
 import { ACTION_TEXT, type Action, type Line, TOUR, VIEWS } from "./views";
 
 function setup({ small = false, reduced = false } = {}) {
@@ -148,6 +153,187 @@ it("every control and every tour step answers, in any order, and nothing piles u
     expect(v.sparks.length).toBeLessThanOrEqual(700);
     for (let tab = 1; tab < 5; tab++) expect(readout(m, tab).length).toBeLessThanOrEqual(5);
   }
+});
+
+describe("the log", () => {
+  const api = (m: Model, req?: Partial<Req>) =>
+    m.logs.filter((l) => l.source === "api" && l.status && matches(l.req, req));
+  const matches = (req: Req | undefined, want: Partial<Req> = {}) =>
+    Object.entries(want).every(([k, value]) => req?.[k as keyof Req] === value);
+
+  it("has one line for every request that was answered", () => {
+    const { m, v, run } = setup();
+    const seen = new Set<Req>();
+    for (let i = 0; i < 600; i++) {
+      run(1 / 60);
+      for (const q of v.trips) if (q.req?.status) seen.add(q.req);
+    }
+    expect(seen.size).toBeGreaterThan(10);
+    for (const req of seen) expect(m.logs.filter((l) => l.req === req)).toHaveLength(1);
+  });
+
+  it("keeps the last lines only, whatever the traffic", () => {
+    const { m, run, actions } = setup();
+    actions.run.spike();
+    run(40);
+    expect(m.logs).toHaveLength(KEEP);
+    expect(m.logs.at(-1)?.n).toBe((m.logs[0]?.n ?? 0) + KEEP - 1);
+  });
+
+  it("a cache hit never reaches the database", () => {
+    const { m, v, run } = setup();
+    const events = new Set<string>();
+    for (let i = 0; i < 1200; i++) {
+      run(1 / 60);
+      for (const q of v.trips) if (q.req?.cached) for (const e of q.events) events.add(e.kind);
+    }
+    expect([...events].sort()).toEqual(["done", "pod", "ring"]);
+    const [line] = api(m, { cached: true });
+    expect(line.text).toContain("cache=HIT");
+    expect(requestDetails(line.req as Req).spans.at(-1)?.name).toBe("redis");
+  });
+
+  it("without the index only the queries that need it get slow, and Postgres logs them", () => {
+    const { m, run, actions } = setup();
+    actions.run.index();
+    run(3);
+    const from = m.logs.at(-1)?.n ?? 0;
+    run(20);
+    const later = api(m).filter((l) => l.n > from);
+    const slow = later.filter((l) => (l.ms ?? 0) > 200);
+    expect(slow.length).toBeGreaterThan(2);
+    expect(slow.length).toBeLessThan(later.length);
+    for (const l of later) expect((l.ms ?? 0) > 200).toBe(l.req?.query === "list");
+    const db = m.logs.filter((l) => l.n > from && l.source === "db");
+    expect(db).toHaveLength(slow.length);
+    expect(db[0].text).toMatch(/^LOG duration: 4\d\d\.\d ms/);
+  });
+
+  it("a 422 names the field, and a 403 the role it needs", () => {
+    const { m, run, actions } = setup();
+    actions.run.bad();
+    run(3);
+    const bad = api(m, { status: 422 })[0].req as Req;
+    expect(bad.body).toContain('"qty": "two"');
+    expect(bad.response).toContain('"path": "items.0.qty"');
+    actions.run.viewer();
+    actions.run.order();
+    run(3);
+    expect(api(m, { status: 403, own: true })[0].req?.response).toContain("orders:write");
+  });
+
+  it("a 429 says when to come back, and the app does so once, with the same key", () => {
+    const { m, run, actions } = setup();
+    actions.run.flood();
+    run(8);
+    const refused = api(m, { status: 429 });
+    expect(refused).toHaveLength(4);
+    for (const { req } of refused) {
+      expect(requestDetails(req as Req).facts).toContainEqual(["retry-after", "1"]);
+      const second = api(m, { attempt: 2, key: req?.key, path: req?.path }).filter(
+        (l) => l.req?.body === req?.body,
+      );
+      expect(second.length).toBeGreaterThan(0);
+      if (req?.key) expect(second.map((l) => l.status)).toEqual([201]);
+    }
+    expect(m.retries).toHaveLength(0);
+  });
+
+  it("an order made offline is created once, with the key it got on the device", () => {
+    const { m, run, actions } = setup();
+    actions.run.offline();
+    actions.run.order();
+    const { req } = m.outbox.at(-1) ?? {};
+    expect(req?.held).toBe(true);
+    expect(m.logs.some((l) => l.source === "app" && l.req === req)).toBe(true);
+    actions.run.offline();
+    run(8);
+    expect(req?.held).toBe(false);
+    expect(api(m, { key: req?.key }).map((l) => l.status)).toEqual([201]);
+  });
+
+  it("an order that finds no free worker is tried again until it is confirmed, once", () => {
+    const { m, run, actions, last } = setup();
+    actions.run.index();
+    actions.run.spike();
+    run(12);
+    expect(m.overload).toBeGreaterThan(20);
+    for (let i = 0; i < 3; i++) actions.run.order();
+    run(1);
+    actions.run.index();
+    actions.run.spike();
+    run(14);
+    expect(last().state).toBe("confirmed");
+    const made = new Map<string, number>();
+    for (const l of api(m, { status: 201 })) {
+      const key = l.req?.key ?? "";
+      made.set(key, (made.get(key) ?? 0) + 1);
+    }
+    expect([...made.values()].every((n) => n === 1)).toBe(true);
+  });
+
+  it("a killed pod writes nothing any more, and its requests say where they went", () => {
+    const { m, v, run, actions } = setup();
+    let open: Trip | undefined;
+    for (let i = 0; i < 600 && !open; i++) {
+      run(1 / 60);
+      open = v.trips.find((q) => q.req?.pod && q.t < q.out);
+    }
+    const req = open?.req as Req;
+    const dead = req.pod as string;
+    actions.kill(open?.pod ?? 0);
+    const from = m.logs.find((l) => l.text.startsWith("Killing") && l.who.endsWith(dead))?.n ?? 0;
+    expect(from).toBeGreaterThan(0);
+    run(6);
+    expect(m.logs.filter((l) => l.n > from && l.source === "api" && l.who === dead)).toEqual([]);
+    expect(req.status).toBeLessThan(300);
+    expect(req.pod).not.toBe(dead);
+    expect(requestDetails(req).facts).toContainEqual(["moved from", `${dead} (killed)`]);
+    const events = m.logs.filter((l) => l.n >= from && l.source === "k8s").map((l) => l.text);
+    expect(events.map((text) => text.split("  ")[0])).toEqual([
+      "Killing",
+      "SuccessfulCreate",
+      "Scheduled",
+      "Pulled",
+      "Started",
+      "Ready",
+    ]);
+  });
+
+  it("filters by source, and by what went wrong", () => {
+    const { m, run, actions } = setup();
+    actions.run.bad();
+    actions.run.kill();
+    run(4);
+    for (const [id] of FILTERS)
+      for (const l of m.logs.filter((line) => passes(line, id)))
+        expect([l.source, l.tone, "all"]).toContain(id);
+    expect(m.logs.filter((l) => passes(l, "bad")).map((l) => l.status)).toEqual([422]);
+  });
+});
+
+describe("findTrip", () => {
+  const { v, run } = setup();
+  while (!v.trips.some((q) => q.req && q.t > 0.4 && q.t < q.end - 0.5)) run(1 / 60);
+  const cam = {
+    project: (x: number, y: number) => ({ x: x * 100, y: -y * 100, w: 10 }),
+  } as unknown as Camera;
+  const trip = v.trips.find((q) => q.req && q.t > 0.4 && q.t < q.end - 0.5) as Trip;
+  const p = posAt(trip.path, trip.t, { x: 0, y: 0, z: 0 });
+  const find = (off: number, over: Hit | null, coarse = false) =>
+    findTrip(cam, [trip], p.x * 100 + off, -p.y * 100, over, coarse)?.trip;
+  const pod: Hit = { kind: "pod", i: 0, x: 0, y: 0, z: 0 };
+
+  it("finds a dot near the mouse, and further from a finger", () => {
+    expect(find(10, null)).toBe(trip);
+    expect(find(18, null)).toBeUndefined();
+    expect(find(18, null, true)).toBe(trip);
+  });
+  it("leaves a pod its click, unless the mouse is right on the dot", () => {
+    expect(find(4, pod)).toBe(trip);
+    expect(find(10, pod)).toBeUndefined();
+    expect(find(0, pod, true)).toBeUndefined();
+  });
 });
 
 describe("trace", () => {

@@ -1,6 +1,8 @@
 import { rowNumber } from "./geometry";
 import type { Hit } from "./hit";
 import { type Model, queryMs } from "./model";
+import type { Trip } from "./requests";
+import { roundTrip } from "./traffic";
 
 export type Tone = "good" | "bad" | "wait";
 export interface Row {
@@ -106,12 +108,31 @@ function plan(m: Model): Row[] {
 export const readout = (m: Model, tab: number): Row[] =>
   [() => [], orders, checks, pods, plan][tab](m);
 
+/** Where a request is right now, in words. */
+export function stage(q: Trip): string {
+  const { req } = q;
+  if (req?.status) return `${req.status} · ${roundTrip(req)} ms`;
+  if (q.t >= q.turn) return q.reach === "cache" ? "answered by Redis" : "on its way back";
+  if (req?.pod) {
+    if (q.reach === "busy") return "waiting for a worker";
+    if (q.reach === "cache") return "asking Redis";
+    return q.reach === "scan" ? "reading every row" : "asking Postgres";
+  }
+  const next = q.events[0];
+  if (next?.kind === "pod") return "passed the checks";
+  return next && "ring" in next
+    ? ["sent", "checking the role", "checking the body"][next.ring]
+    : "sent";
+}
+
 /** What a mouse tooltip says about a part: its name, and what a click does. */
 export function describe(m: Model, h: Hit): [name: string, hint: string] {
   if (h.kind === "pod") return m.up(h.i) ? [m.pods[h.i].id, "click to kill it"] : ["starting", ""];
   if (h.kind === "slot") return ["empty slot", "click to add a pod"];
   if (h.kind === "row") return [`row ${rowNumber(h.x, h.z)}`, "click to look it up"];
   if (h.kind === "ui") return ["web app", "click to place an order"];
+  if (h.trip?.req)
+    return [`${h.trip.req.method} ${h.trip.req.path}`, `${stage(h.trip)}, click to open it`];
   if (h.kind === "phone") return ["mobile app", "click to place an order"];
   const rings: [string, string][] = [
     ["rate limit", "click to flood it"],

@@ -288,3 +288,15 @@ Owner: Uses and Résumé had the same background. The Work sheets should move to
 - **Résumé keeps the firing graph.**
 
 The hero changed too: the web app sends requests like the phone, each with its own order button and its own outbox while offline.
+
+## D28: Dot menu on phones, and requests you can open (2026-12-24)
+
+Owner: the phone menu "feels too simple", and request packets and logs should "response more to like real world apps". They picked menu A of three working prototypes (dot wave, terminal, cards).
+
+- **The phone menu fills the screen with dots** that grow out of the button and shrink into the picked page's name. This replaces the small panel and its rule that the page stays visible behind the menu.
+- **The menu waits for the new page,** and the page slide (D19) is off while it is open. The slide's snapshot paints over the header, so the old page flashed over the closing menu.
+- **Every dot is one request and one log line,** with a path, a pod, a status and a duration. Click either one to see its headers, timing, body and response.
+- **Failures follow real rules:** a cache hit never reaches the database, only queries that need the index get slow, 422 names the field, 429 says when to retry, and an offline order keeps its idempotency key.
+- **Only orders get a 403 for a viewer.** Reading is still allowed, so the failure rate is a part of the traffic and not all of it.
+- **Quiet by default:** four lines on a wide window, one on a phone. The full console opens on request.
+- **Phones held sideways** get the panel and the system side by side. Before, the text overlapped there.

@@ -10,6 +10,7 @@ import {
   SLOTS,
   Y,
 } from "./geometry";
+import type { Req } from "./log";
 import { clamp, type Vec } from "./math";
 import type { Order } from "./model";
 
@@ -23,6 +24,12 @@ export type TripEvent = { t: number } & (
   | { kind: "done" }
 );
 
+/**
+ * How far in a request gets once the checks let it pass: Redis has the answer, no worker is free,
+ * the index leads to the row, or Postgres reads the whole table.
+ */
+export type Reach = "cache" | "busy" | "row" | "scan";
+
 /** One request on its way through the system and back. */
 export interface Trip {
   t: number;
@@ -30,6 +37,7 @@ export interface Trip {
   screen: number;
   path: Stop[];
   events: TripEvent[];
+  reach: Reach;
   /** pod that works on it, or -1 */
   pod: number;
   /** the answer starts here: green on the way back, red when refused */
@@ -40,6 +48,8 @@ export interface Trip {
   refused: boolean;
   own: boolean;
   order: Order | null;
+  /** what it asks and gets; null for a lookup straight in the database */
+  req: Req | null;
 }
 
 export interface Route {
@@ -47,17 +57,17 @@ export interface Route {
   /** ring that refuses it (0 rate limit, 1 role, 2 schema), or null when all three let it pass */
   deny: number | null;
   pod: number;
-  indexed: boolean;
+  reach: Reach;
   spin: number;
   rnd: () => number;
   /** a retry: carries on from here at this time instead of starting on its screen */
   from?: { at: Vec; t: number };
 }
 
-type Planned = Pick<Trip, "path" | "events" | "pod" | "turn" | "out" | "end" | "refused">;
+type Planned = Pick<Trip, "path" | "events" | "reach" | "pod" | "turn" | "out" | "end" | "refused">;
 
 /** Works out the whole trip up front: where the request is when, and what happens on the way. */
-export function planTrip({ screen, deny, pod, indexed, spin, rnd, from }: Route): Planned {
+export function planTrip({ screen, deny, pod, reach, spin, rnd, from }: Route): Planned {
   const home = SCREENS[screen];
   const path: Stop[] = [];
   const events: TripEvent[] = [];
@@ -83,29 +93,30 @@ export function planTrip({ screen, deny, pod, indexed, spin, rnd, from }: Route)
       const turn = t;
       go(screen ? -0.8 - rnd() : 1.5 + rnd(), Y.api + 1.5, 0.9, 0.3);
       go(home.x, home.y, home.z, 0.6);
-      return { path, events, pod: -1, turn, out: 0, end: t, refused: true };
+      return { path, events, reach, pod: -1, turn, out: 0, end: t, refused: true };
     }
   }
   const p = SLOTS[pod];
   events.push({ t: go(p.x, Y.pod, p.z, 0.42), kind: "pod", pod });
   go(p.x, Y.pod - 0.02, p.z, 0.14);
-  if (indexed) {
+  if (reach === "row") {
     const leaf = Math.floor(rnd() * LEAVES.length);
     const b = branchAt(LEAVES[leaf].branch, spin);
     const l = leafAt(leaf, spin);
     go(ROOT.x, ROOT.y, ROOT.z, 0.36);
     go(b.x, b.y, b.z, 0.2);
     events.push({ t: go(l.x, l.y, l.z, 0.2), kind: "hit", x: l.x, z: l.z });
-  } else {
+  } else if (reach === "scan") {
     events.push({ t: go(0, Y.db + 0.5, 0, 0.4), kind: "scan" });
     go(0, Y.db + 0.42, 0, 1.5);
   }
   const turn = t;
-  const out = go(p.x, Y.pod, p.z, 0.5);
+  // Redis and a full queue answer at the pod
+  const out = go(p.x, Y.pod, p.z, reach === "row" || reach === "scan" ? 0.5 : 0.1);
   go(0, Y.api - 0.6, 0, 0.42);
   go(0, Y.api + 0.9, 0, 0.3);
   events.push({ t: go(home.x, home.y, home.z, 0.65), kind: "done" });
-  return { path, events, pod, turn, out, end: t, refused: false };
+  return { path, events, reach, pod, turn, out, end: t, refused: reach === "busy" };
 }
 
 /** A visitor's own lookup of the row at (x, z): in from the top, to the row, and back out. */
@@ -134,7 +145,8 @@ export function planLookup(x: number, z: number, indexed: boolean, spin: number)
   const events: TripEvent[] = [{ t: found, kind: "hit", x, z }];
   if (!indexed) events.unshift({ t: 0.3, kind: "scan" });
   const end = path[path.length - 1][3];
-  return { path, events, pod: -1, turn: found, out: 0, end, refused: false };
+  const reach = indexed ? "row" : "scan";
+  return { path, events, reach, pod: -1, turn: found, out: 0, end, refused: false };
 }
 
 /** Where on its path a request is at time `t`, along a smooth curve through the stops. */

@@ -2,12 +2,12 @@
 feature: live-system
 status: verified 2026-12-24
 touches: src/features/live-system, src/components/site/wheel.ts, src/app/globals.css, src/app/page.tsx, e2e/hero.spec.ts
-parts: home-stream.md
+parts: live-system-log.md, home-stream.md
 updated: 2026-12-24
 ---
 # Live system (home hero)
 
-The name in particles, and one screen down the simulated system it turns into. Decisions: `docs/design/DECISIONS.md` D26.
+The name in particles, and one screen down the simulated system it turns into. Decisions: `docs/design/DECISIONS.md` D26 and D28.
 
 ## Rows
 | Input | Result |
@@ -31,7 +31,6 @@ The name in particles, and one screen down the simulated system it turns into. D
 - **Tabs:** System, Interface, API, Cluster, Data (`views.ts`). The tour plays them until the visitor presses, picks a tab, or focuses by keyboard.
 - **Pod:** scheduled, ready, killed, back by itself. Rollouts replace pods one at a time.
 - **Model:** `model.ts` is a queueing model (M/M/c). Numbers on screen follow from load, pods and index; nothing is scripted.
-
 - **Screens:** `SCREENS` in `geometry.ts`: 0 the phone, 1 the web app. A request starts and ends at its own screen, also after a retry.
 - **Traffic:** background requests pick a screen at random. The 14 requests at once all come from the web app.
 - **Outbox:** one queue of at most 24 for both screens. When it is full, background traffic makes room for the visitor's orders.
@@ -45,6 +44,7 @@ The name in particles, and one screen down the simulated system it turns into. D
 - The gate swallows the rest of a gesture after it moved a stop.
 - A scroll that rests between stops finishes in its direction (`finishAt`).
 - The hero's anchor button stops its click event: Lenis also listens for anchor clicks and would start a second scroll.
+- A phone on its side (under 768 px wide, wider than 3:2) gets the wide layout: panel left, system right.
 - Camera shots per tab are in `camera.ts`. A test keeps every particle inside the free box at each tested size.
 - `HeroLink` (`home-stream/store.ts`) tells the stream where the system sits and how far the page has passed it.
 

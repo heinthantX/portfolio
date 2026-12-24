@@ -2,8 +2,8 @@
 title: "Epic Uni"
 slug: "epic-uni"
 summary: "A practice platform for the PTE English exam, with AI scoring, mock tests and daily challenges."
-outcome: "Guided practice for all four skills of the PTE English exam, with AI scores, full mock tests, daily challenges and leaderboards."
-date: "2026-12-10"
+outcome: "Guided practice for all four skills of the PTE English exam, full mock tests, and a new AI examiner of its own that, in tests, marks speaking on average within 6 points of human experts, out of 90."
+date: "2026-12-25"
 cover: "/media/work-epic-uni.avif"
 tags:
   - "back-end"
@@ -36,6 +36,7 @@ It is a product of Digit House, the company I work for. It runs on the web and a
 
 - **Guided practice:** speaking, writing, reading and listening, each as a path of tasks like the ones in the real exam.
 - **AI scores:** spoken and written answers get a score and a report that shows what to improve.
+- **Its own AI examiner (new, tested and ready to go live):** it listens, reads and marks all eight speaking and writing tasks. When it hears nothing, it asks for a new recording and never invents a number.
 - **Mock tests:** a full test under exam conditions, with one result at the end.
 - **Progress:** a dashboard with practice hours, finished tests and the skills that need more work.
 - **Motivation:** points, streaks, daily and weekly challenges, and leaderboards.
@@ -69,6 +70,18 @@ flowchart TD
 
 Turning speech into text is the slow part. It starts when the recording is sent, not when the learner opens the score. If they ask too early, the answer is marked as in progress, and the score follows by itself.
 
+### An examiner of its own
+
+The newest part of Epic Uni is an AI examiner built for this exam. It marks everything from one repeated sentence to a full essay. It runs without a paid AI service: no fee per answer, and no recording or essay leaves our servers.
+
+### Hard to fool
+
+Many learners memorise one answer that fits every picture and every lecture. The examiner checks if the answer is really about the task, so a memorised one gets the lowest mark for content. Half a sentence earns about half the marks, and the wrong sentence earns nothing.
+
+### Old and new, one switch
+
+The old and the new scoring live side by side. The new one can first mark in the background, where learners do not see it, and then take over with one switch. The same switch brings the old one back.
+
 ### One result for a whole mock test
 
 The last answer can be sent before the first one is scored. The test closes only when all its scores are there, and then the result goes to the app by itself.
@@ -78,6 +91,8 @@ The last answer can be sent before the first one is scored. The test closes only
 The database allows each reward only once per learner and reason. A request that comes twice cannot give points twice.
 
 ## Results
+
+> **Result:** On 1,220 public test recordings of adults, the new examiner's speaking marks are on average 6 points out of 90 away from the marks of human experts.
 
 > **Result:** Learners can go on to the next task while the last one is being scored, and the score appears without a reload.
 

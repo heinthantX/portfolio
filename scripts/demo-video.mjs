@@ -1,4 +1,4 @@
-// Record a short scripted walkthrough (hero scroll, work page, theme switch) to public/media/demo.mp4 + poster.
+// Record a short scripted walkthrough (the name, the live system, work page, theme switch) to public/media/demo.mp4 + poster.
 // Needs a running production server and ffmpeg. usage: BASE_URL=http://localhost:3000 node scripts/demo-video.mjs
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -10,8 +10,10 @@ import sharp from "sharp";
 const base = process.env.BASE_URL ?? "http://localhost:3000";
 const size = { width: 1280, height: 720 };
 const dir = mkdtempSync(join(tmpdir(), "demo-"));
+// The Mac's GPU when there is one; software WebGL elsewhere.
+const gl = process.platform === "darwin" ? "metal" : "swiftshader";
 const browser = await chromium.launch({
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  args: [`--use-angle=${gl}`, "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
 const context = await browser.newContext({ viewport: size, recordVideo: { dir, size } });
 await context.addInitScript(() => localStorage.setItem("theme", "dark"));
@@ -28,10 +30,23 @@ async function glide(px, steps = 60) {
 await page.goto(base, { waitUntil: "networkidle" });
 await page.mouse.move(640, 360);
 await page.waitForTimeout(2500);
-for (let chapter = 0; chapter < 6; chapter++) {
-  await glide(720);
-  await page.waitForTimeout(1200);
+// blow the name apart, then go down to the system and break it
+await page.mouse.click(640, 250);
+await page.waitForTimeout(2500);
+await page.mouse.wheel(0, 100);
+await page.waitForTimeout(3000);
+for (const [tab, action] of [
+  ["Interface", "Place an order"],
+  ["API", "Send 14 at once"],
+  ["Cluster", "Kill a pod"],
+  ["Data", "Drop the index"],
+]) {
+  await page.getByRole("tab", { name: tab }).click();
+  await page.waitForTimeout(1800);
+  await page.getByRole("button", { name: action }).click();
+  await page.waitForTimeout(3000);
 }
+await page.mouse.move(900, 400);
 await glide(1400);
 await page.waitForTimeout(800);
 await page.goto(`${base}/work`, { waitUntil: "networkidle" });

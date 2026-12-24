@@ -13,7 +13,7 @@ export interface SheetProps {
   className?: string;
 }
 
-export function Sheet({ index, slug, total = 8, title, id, children, className }: SheetProps) {
+export function Sheet({ index, slug, total = 7, title, id, children, className }: SheetProps) {
   const headingId = `${id}-heading`;
   const formattedTotal = String(total).padStart(2, "0");
 

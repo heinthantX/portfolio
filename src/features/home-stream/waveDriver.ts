@@ -5,6 +5,8 @@
  * Deterministic: no Math.random, no clock.
  */
 
+import { mulberry32 } from "@/lib/random";
+
 /** Spine table rows over the viewport band, its channels, and its lines (channels + 2). */
 export const ROWS = 128;
 export const CH = 5;
@@ -54,16 +56,6 @@ export function n1(x: number, seed: number) {
   const i = Math.floor(x);
   const a = hashf(i, seed);
   return a + (hashf(i + 1, seed) - a) * fade(x - i);
-}
-export function mulberry32(seed: number) {
-  let a = seed;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const ss = (t: number) => {
@@ -120,9 +112,10 @@ export interface WaveSection {
 export interface WaveLayout {
   vw: number;
   vh: number;
-  /** where the stream begins and ends (document px), and the end's screen x */
+  /** where the stream begins and ends (document px), and the screen x of both */
   yStart: number;
   yEnd: number;
+  startX: number;
   endX: number;
   /** in page order; the last one is the funnel */
   sections: WaveSection[];
@@ -135,7 +128,6 @@ export interface WaveLayout {
 
 const HOME: Record<string, [Regime[], Regime]> = {
   about: [["river", "braid", "fibre"], "river"],
-  "what-i-do": [["pool", "delta"], "pool"],
   experience: [["braid", "river"], "braid"],
   work: [["pool", "delta"], "pool"],
   "how-i-work": [["fibre", "braid"], "fibre"],
@@ -346,8 +338,6 @@ function densAt(st: WaveState, x: number, f: number) {
 export interface StepOptions {
   /** run packets (off under reduced motion) */
   packets: boolean;
-  /** how much of the scene is flow (0 hero .. 1 flow); packets fade with it */
-  flow: number;
 }
 
 /** Advance the wave by dt seconds at this scroll position and refill every table. */
@@ -433,7 +423,7 @@ export function stepWave(st: WaveState, L: WaveLayout, scroll: number, dt: numbe
     }
 
     // spine: noise + heading walk, soft-clamped, centred while a braid frames the content,
-    // pulled toward the endpoint near the end
+    // pulled toward the start and the endpoint near its ends
     const wj = clamp(Math.floor(y / TS), 0, nWalk - 1);
     const raw = (latRaw(s, T) + st.walk[wj] * WALK_SCALE) * amp;
     const lat = 0.6 * Math.tanh(raw / 0.6);
@@ -441,6 +431,7 @@ export function stepWave(st: WaveState, L: WaveLayout, scroll: number, dt: numbe
     const frame = fr * env;
     const sx =
       lat * (1 - frame * m[BRAID]) * env * W +
+      (L.startX - W / 2) * (1 - ss((y - L.yStart - 50 * k) / (850 * k))) +
       (L.endX - W / 2) * ss((y - (L.yEnd - 900 * k)) / (850 * k));
     st.sx[j] = sx;
 
@@ -571,7 +562,7 @@ export function stepWave(st: WaveState, L: WaveLayout, scroll: number, dt: numbe
     st.packets.length = 0;
     st.pend.length = 0;
   }
-  drawSprites(st, L, scroll, o.flow);
+  drawSprites(st, L, scroll);
 }
 
 /* ---------- packets ---------- */
@@ -700,7 +691,7 @@ function stepPackets(st: WaveState, L: WaveLayout, scroll: number, dt: number) {
   }
 }
 
-function drawSprites(st: WaveState, L: WaveLayout, scroll: number, flow: number) {
+function drawSprites(st: WaveState, L: WaveLayout, scroll: number) {
   const out = st.sprites;
   const W = L.vw;
   let n = 0;
@@ -710,42 +701,40 @@ function drawSprites(st: WaveState, L: WaveLayout, scroll: number, flow: number)
     // text thins packets too, with a floor so they never vanish
     const d = densAt(st, x, rowAt(st, y));
     const v = d < 0.999 ? ss((d - r * 0.85) / 0.15 + 0.5) : 1;
-    out.set([x, sy, size, Math.min(1, a * (0.45 + 0.55 * v) * flow), kind], n * 5);
+    out.set([x, sy, size, Math.min(1, a * (0.45 + 0.55 * v)), kind], n * 5);
     n++;
   };
-  if (flow > 0.01) {
-    for (const p of st.packets) {
-      const fi = ss(p.age / p.fade);
-      const fo = p.fl > 0.35 ? 1 - (p.fl - 0.35) / 0.3 : 1;
-      const flash = p.fl >= 0 && p.fl <= 0.35;
-      const base = fi * fo;
-      const sm = flash ? 1.7 : 1;
-      const head = lerpRow(st.ofs, p.ch * ROWS, rowAt(st, p.y));
-      for (let d = 0; d < p.n; d++) {
-        const yd = p.y - p.dir * d * 5.2;
-        if (yd < L.yStart - 10 || yd > L.yEnd + 30) continue;
-        const x = W / 2 + p.off + lerpRow(st.ofs, p.ch * ROWS, rowAt(st, yd)) - head;
-        const g = ss((yd - L.yStart) / 100);
-        if (p.ack) {
-          put(x, yd, 3.2, 0.35 * base * g * (1 - 0.25 * d), SPRITE.ack, p.r);
-          continue;
-        }
-        if (d === 0) put(x, yd, 18 * sm, 0.3 * base * g, SPRITE.glow, p.r);
-        put(
-          x,
-          yd,
-          (d === 0 ? 5.6 : 4.4) * sm,
-          0.95 * (1 - 0.16 * d) * base * g,
-          flash ? SPRITE.flash : SPRITE.gold,
-          p.r,
-        );
+  for (const p of st.packets) {
+    const fi = ss(p.age / p.fade);
+    const fo = p.fl > 0.35 ? 1 - (p.fl - 0.35) / 0.3 : 1;
+    const flash = p.fl >= 0 && p.fl <= 0.35;
+    const base = fi * fo;
+    const sm = flash ? 1.7 : 1;
+    const head = lerpRow(st.ofs, p.ch * ROWS, rowAt(st, p.y));
+    for (let d = 0; d < p.n; d++) {
+      const yd = p.y - p.dir * d * 5.2;
+      if (yd < L.yStart - 10 || yd > L.yEnd + 30) continue;
+      const x = W / 2 + p.off + lerpRow(st.ofs, p.ch * ROWS, rowAt(st, yd)) - head;
+      const g = ss((yd - L.yStart) / 100);
+      if (p.ack) {
+        put(x, yd, 3.2, 0.35 * base * g * (1 - 0.25 * d), SPRITE.ack, p.r);
+        continue;
       }
+      if (d === 0) put(x, yd, 18 * sm, 0.3 * base * g, SPRITE.glow, p.r);
+      put(
+        x,
+        yd,
+        (d === 0 ? 5.6 : 4.4) * sm,
+        0.95 * (1 - 0.16 * d) * base * g,
+        flash ? SPRITE.flash : SPRITE.gold,
+        p.r,
+      );
     }
-    // the stream lands in a small gold glow
-    const breath = 1 + 0.06 * Math.sin(st.tm * 1.7);
-    put(L.endX, L.yEnd, 40 * breath, 0.42, SPRITE.glow, 0);
-    put(L.endX, L.yEnd, 6.5, 0.9, SPRITE.gold, 0);
   }
+  // the stream lands in a small gold glow
+  const breath = 1 + 0.06 * Math.sin(st.tm * 1.7);
+  put(L.endX, L.yEnd, 40 * breath, 0.42, SPRITE.glow, 0);
+  put(L.endX, L.yEnd, 6.5, 0.9, SPRITE.gold, 0);
   st.spriteCount = n;
 }
 

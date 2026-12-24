@@ -4,8 +4,6 @@ export const profile = profileSchema.parse({
   name: "Hein Thant",
   title: "Full-Stack & DevOps Engineer",
   tagline: "From the interface to the infrastructure.",
-  intro:
-    "I design, build and run web and mobile products end to end: typed APIs, solid data models, fast interfaces, and the pipelines that ship them.",
   bio: [
     "Full-stack engineer who likes the hard parts: data models that stay correct, permissions that stay tight, apps that keep working offline, and services that stay fast under load.",
     "I ship end to end, from Postgres and APIs to React and React Native, to the containers, clusters and CI pipelines they run on.",
@@ -33,49 +31,42 @@ export const profile = profileSchema.parse({
       title: "Front end",
       stack: ["React", "Next.js", "TypeScript", "Tailwind"],
       pitch: "Fast, accessible interfaces that feel finished",
-      cover: "/media/cap-frontend.avif",
     },
     {
       id: "mobile",
       title: "Mobile & offline",
       stack: ["React Native", "offline-first sync"],
       pitch: "Apps that keep working without a network",
-      cover: "/media/cap-mobile.avif",
     },
     {
       id: "backend",
       title: "Back-end & APIs",
       stack: ["Node.js", "NestJS", "Go", "REST", "GraphQL"],
       pitch: "Typed, well-tested APIs with clear contracts",
-      cover: "/media/cap-backend.avif",
     },
     {
       id: "data",
       title: "Data",
       stack: ["Postgres", "MySQL", "MongoDB", "Redis", "Drizzle", "Prisma"],
       pitch: "Relational and NoSQL data models that are safe to evolve",
-      cover: "/media/cap-data.avif",
     },
     {
       id: "security",
       title: "Security & access",
       stack: ["Auth", "RBAC", "scoped queries"],
       pitch: "Permission models that are hard to get wrong",
-      cover: "/media/cap-security.avif",
     },
     {
       id: "devops",
       title: "DevOps & cloud",
       stack: ["Docker", "Kubernetes", "Azure", "DigitalOcean", "IaC", "GitHub Actions"],
       pitch: "Shipping and running services reliably",
-      cover: "/media/cap-devops.avif",
     },
     {
       id: "observability",
       title: "Observability & performance",
       stack: ["Prometheus", "logging", "k6", "Locust", "caching"],
       pitch: "Finding the real limit, then raising it",
-      cover: "/media/cap-observability.avif",
     },
   ],
   experience: [
@@ -115,42 +106,21 @@ export const profile = profileSchema.parse({
       id: "interface",
       label: "INTERFACE",
       tech: ["React", "Next.js", "React Native", "TypeScript", "Tailwind"],
-      points: [
-        "Design-system components with keyboard and screen-reader support built in",
-        "Next.js App Router sites tuned for Core Web Vitals and SEO",
-        "React Native apps that keep working offline and sync on reconnect",
-      ],
     },
     {
       id: "api",
       label: "API",
       tech: ["NestJS", "Go", "Node.js", "REST", "GraphQL"],
-      points: [
-        "NestJS and Go services with typed contracts shared with the client",
-        "Role-based access control enforced at one boundary, not per screen",
-        "Realtime updates over WebSockets with backpressure and retries",
-      ],
     },
     {
       id: "data",
       label: "DATA",
       tech: ["Postgres", "MySQL", "MongoDB", "Redis", "Drizzle", "Prisma"],
-      points: [
-        "SQL and NoSQL: Postgres and MySQL for relational data, MongoDB for documents",
-        "Schemas and validation rules that keep bad data out, whichever store it lives in",
-        "Zero-downtime migrations: expand, backfill, then contract",
-        "Redis caching and queues with explicit invalidation rules",
-      ],
     },
     {
       id: "infra",
       label: "INFRASTRUCTURE",
       tech: ["Docker", "Kubernetes", "GitHub Actions", "Terraform", "Azure", "DigitalOcean"],
-      points: [
-        "Docker images and Kubernetes deploys with health checks and rollbacks",
-        "GitHub Actions pipelines that lint, test and ship on every merge",
-        "Terraform-managed cloud on Azure and DigitalOcean, with Prometheus metrics",
-      ],
     },
     {
       id: "tools",

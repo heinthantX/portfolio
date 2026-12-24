@@ -2,19 +2,19 @@
 
 ## Lenis virtualScroll returning false does not stop native scroll
 Root cause: returning `false` from Lenis's `virtualScroll` callback skips Lenis's own handling, but it does not call `preventDefault` on the native wheel event. The browser still scrolls the page natively, so the wheel interceptor appeared to do nothing.
-Fix: the interceptor calls `event.preventDefault()` itself, then returns `false` to swallow the event. In this repo that happens in `src/components/site/wheel.ts` (`interceptWheel` and `routeWheel`). See `docs/specs/signal-hero-pace.md`.
+Fix: the interceptor calls `event.preventDefault()` itself, then returns `false` to swallow the event. In this repo that happens in `src/components/site/wheel.ts` (`interceptWheel` and `routeWheel`). See `docs/specs/live-system.md`.
 
 ## Lenis drops scrollTo onComplete when interrupted
-Root cause: Lenis does not call a `scrollTo` `onComplete` when the scroll is interrupted by touch or by a new `scrollTo`. Chapter snapping that waited on `onComplete` stalled and never released its lock.
-Fix: `useChapterSnap` (`src/features/signal-scene/useChapterSnap.ts`) tracks a `busyUntil` timestamp instead of relying on `onComplete`. See `docs/specs/signal-hero-pace.md`.
+Root cause: Lenis does not call a `scrollTo` `onComplete` when the scroll is interrupted by touch or by a new `scrollTo`. Code that waits on `onComplete` never releases its lock.
+Fix: use a timestamp or the scroll rest timer (`src/features/live-system/engine.ts`), not `onComplete`.
 
 ## Snap easeInOut reads as lag on a swipe
 Root cause: an easeInOut step barely moves in its first 200ms, so a swipe's page reaction looked delayed.
-Fix: snaps use ease-out curves. Swipes use `easeSwipe` = 1-(1-t)^2, which moves from the first frame. Slow settles use easeOut. See `docs/design/DECISIONS.md` D11.
+Fix: snaps use ease-out curves, which move from the first frame.
 
 ## Trackpad push misread from the previous delta
 Root cause: comparing each delta with the previous one reads a swipe's own ramp-up as a new push.
-Fix: track the trough reached after the peak. A new push is a delta of 20 or more and more than 3x that trough. The trough resets on ramp-up. See `docs/specs/signal-hero-pace.md` (Core Flows 1).
+Fix: a new push must come some time after the last one and clearly beat the last delta (`createWheelGate` in `src/features/live-system/stops.ts`).
 
 ## R3F 9.8.x constructs a deprecated THREE.Clock
 Root cause: `@react-three/fiber` 9.8.1 and 9.8.2 construct `THREE.Clock`, which three r186 deprecates and warns about.
@@ -43,8 +43,8 @@ Fix: the second run re-observes anything not yet in the "in" state. See `docs/sp
 Root cause: a mouse-clicked nav `Link` stays focused across client navigation because the header persists. On tab return the browser refocuses it, firing `onFocus` → `show()`. No `mouseleave` fires, so the card stays.
 Fix: on a desktop mouse click (`e.detail > 0`) the link blurs; `MainNav` closes the card on window `blur`. See `docs/specs/nav-hover-preview.md`.
 
-## R3F frameloop switch resets the clock: stale hero shape after tab return (2026-10-24)
-react-three-fiber 9.8.1 resets `clock` to 0 whenever `frameloop` changes. The home canvas pauses (`frameloop="never"`) while the tab is hidden or a modal is open, so on resume `delta`/elapsed ran backwards; `easeToward` with a negative dt drove the stream hand-off (`uFlow`) hugely negative or NaN and the shipped globe stuck over the lower sections. Fix: `SignalPoints` keeps its own monotonic clock (frame steps clamped 0..0.1s), `easeToward` ignores negative dt, the stream's dt is floored at 0. Never trust R3F's clock across frameloop changes.
+## R3F frameloop switch resets the clock (2026-10-24)
+react-three-fiber 9.8.1 resets `clock` to 0 whenever `frameloop` changes, for example when a tab is hidden or a modal opens. Elapsed time then runs backwards on resume and easing gets a negative dt. Fix: `SignalPoints` and `StreamCanvas` keep their own monotonic clock. Never trust R3F's clock across frameloop changes.
 
 ## Experience timeline dots sat 5px off the line (2026-10-25)
 Root cause: Tailwind v4 `-translate-x-1/2` writes the CSS `translate` property. The WAAPI RISE reveal animates `translate` with fill both, so the animation's fill overwrote the utility and the dots sat 5px right of the line.
@@ -58,9 +58,21 @@ Fix: one source of truth. The link gets `data-hover` from React state and every 
 
 - **Reveals did not replay on back/forth navigation (2026-10-24):** Next keeps visited routes mounted but hidden (2 `[data-paras]` regions in the DOM), so returning showed already-revealed nodes. Fix: on each pathname change, next frame, cancel and re-observe reveals of blocks that are `checkVisibility()`.
 
-## Hero chapters never snapped on phones (pointercancel) (2026-10-24)
-Root cause: when the browser takes over a touch scroll it fires `pointercancel` instead of `pointerup`. `useChapterSnap` kept its `pressed` flag true, so `settle()` deferred forever. The first 7 home chapters never snapped on phones, leaving text half-revealed and blurred between stops.
-Fix: `pressed` ignores touch pointers (touchstart/touchend `touching` covers touch), and `pointercancel` is treated as `pointerup`. Source: `src/features/signal-scene/useChapterSnap.ts`. See `docs/specs/signal-hero-pace.md`.
+## A touch scroll ends in pointercancel (2026-10-24)
+Root cause: when the browser takes over a touch scroll it fires `pointercancel` instead of `pointerup`, so a "pressed" flag stays true.
+Fix: treat `pointercancel` as `pointerup`. The hero no longer needs it for scrolling: phones snap in CSS (`docs/specs/live-system.md`).
+
+## Next page opened at its footer on phones (2026-12-24)
+Root cause: `html[data-stops]` turns on scroll snap with the footer as a snap point. It was removed in `useEffect` cleanup, after the next page was already laid out, so the browser snapped that page to its footer. A hero scroll still running also moved the next page.
+Fix: remove it in the `useLayoutEffect` cleanup and stop the scroll there (`src/features/live-system/LiveSystem.tsx`). Tests: "the next page opens at its top" in `e2e/hero.spec.ts`.
+
+## Hero button jumped instead of gliding on phones (2026-12-24)
+Root cause: Lenis with `anchors: true` listens for `#` link clicks on `window`, so the button's own scroll and Lenis's scroll ran together.
+Fix: `event.stopPropagation()` in the button's click handler.
+
+## CSS module classes were empty (2026-12-24)
+Root cause: the Turbopack `*.css` rule for Tailwind also matched `*.module.css` and turned modules into plain CSS, so `css.name` was undefined.
+Fix: a `condition` in `next.config.ts` skips `*.module.css`.
 
 ## getComputedStyle returns 450ms as .45s (2026-11-07)
 Root cause: `getComputedStyle` can return a custom property `450ms` as `.45s`. Reading only the number misreads the duration.

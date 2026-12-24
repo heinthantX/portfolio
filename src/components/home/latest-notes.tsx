@@ -9,7 +9,7 @@ interface LatestNotesProps {
   total?: number;
 }
 
-export function LatestNotes({ index = "07", total = 8 }: LatestNotesProps) {
+export function LatestNotes({ index = "06", total = 7 }: LatestNotesProps) {
   if (notes.length === 0) {
     return null;
   }

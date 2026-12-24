@@ -48,7 +48,7 @@ export function SiteFooter() {
           </li>
         </ul>
         <p className="font-mono text-xs text-muted-foreground md:col-span-12">
-          Built with Next.js, React Three Fiber and GSAP ·{" "}
+          Built with Next.js, WebGL and React Three Fiber ·{" "}
           <a href={profile.contact.github.href} className="link-underline hover:text-text">
             source
           </a>{" "}

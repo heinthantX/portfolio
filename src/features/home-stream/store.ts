@@ -1,17 +1,13 @@
 "use client";
 
-import { type RefObject, useSyncExternalStore } from "react";
-import type { TextMask } from "@/features/signal-scene/SignalPoints";
+import { useSyncExternalStore } from "react";
 
-/** What the hero shares with the home stream canvas. Per-frame values stay in the refs. */
+/** What the hero tells the stream below it. Plain numbers the hero rewrites every frame. */
 export interface HeroLink {
-  progressRef: RefObject<number>;
-  maskRef: RefObject<TextMask>;
-  /** hero guide drip progress for the name's points; 0 when off */
-  dripRef: RefObject<number>;
-  stageRef: RefObject<HTMLElement | null>;
-  /** point count the hero's gate picked for this device */
-  count: number;
+  /** horizontal middle of the system, 0..1 of the screen: where the stream starts */
+  centre: number;
+  /** how far the page has scrolled past the system, 0..1 of a screen */
+  passed: number;
 }
 
 let hero: HeroLink | null = null;
@@ -20,7 +16,7 @@ const emit = () => {
   for (const fn of subs) fn();
 };
 
-/** The hero is live on the home page: the stream canvas draws it. Returns the unregister call. */
+/** The hero is live on the home page, so the stream runs below it. Returns the unregister call. */
 export function registerHero(link: HeroLink) {
   hero = link;
   emit();

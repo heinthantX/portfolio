@@ -1,6 +1,6 @@
 import { type Box, sectionRegimes, type WaveLayout, type WaveSection } from "./waveDriver";
 
-const HOME_IDS = ["what-i-do", "experience", "work", "how-i-work", "stack", "notes", "contact"];
+const HOME_IDS = ["about", "experience", "work", "how-i-work", "stack", "notes", "contact"];
 const TEXT = "main h1, main h2, main h3, main p, main li, main blockquote";
 
 /**
@@ -10,7 +10,7 @@ const TEXT = "main h1, main h2, main h3, main p, main li, main blockquote";
  */
 export function measureLayout(vw: number, vh: number): WaveLayout | null {
   const main = document.getElementById("main");
-  const hero = main?.querySelector("[data-stack-hero]");
+  const hero = main?.querySelector("[data-live-hero]");
   if (!main || !hero) return null;
   const sy = window.scrollY;
   const docRect = (el: Element) => {
@@ -18,15 +18,10 @@ export function measureLayout(vw: number, vh: number): WaveLayout | null {
     return { l: r.left, r: r.right, t: r.top + sy, b: r.bottom + sy };
   };
 
-  // the about block, then the home sections in page order
-  const about = hero.nextElementSibling;
-  const blocks = [
-    ...(about ? [{ el: about, id: "about" }] : []),
-    ...HOME_IDS.flatMap((id) => {
-      const el = document.getElementById(id);
-      return el ? [{ el, id }] : [];
-    }),
-  ];
+  const blocks = HOME_IDS.flatMap((id) => {
+    const el = document.getElementById(id);
+    return el ? [{ el, id }] : [];
+  });
   const rects = blocks.map((b) => ({ ...b, ...docRect(b.el) })).filter((b) => b.b - b.t > 40);
   if (!rects.length) return null;
 
@@ -52,8 +47,9 @@ export function measureLayout(vw: number, vh: number): WaveLayout | null {
     ...sectionRegimes(s.id || undefined, i, i === spans.length - 1),
   }));
 
-  // the shipped globe pours into the stream just below it
-  const yStart = docRect(hero).b - 0.6 * vh;
+  // the system pours into the stream: from inside its lower edge, or on phones, where the
+  // controls sit there, from just above the hero's end
+  const yStart = docRect(hero).b - (vw < 768 ? 0.02 : 0.2) * vh;
 
   const text: Box[] = [];
   for (const el of main.querySelectorAll(TEXT)) {
@@ -86,5 +82,15 @@ export function measureLayout(vw: number, vh: number): WaveLayout | null {
     if (box && box.b > yStart) heads.push(box);
   }
 
-  return { vw, vh, yStart, yEnd: Math.max(yEnd, yStart + 600), endX, sections, text, heads };
+  return {
+    vw,
+    vh,
+    yStart,
+    yEnd: Math.max(yEnd, yStart + 600),
+    startX: vw / 2,
+    endX,
+    sections,
+    text,
+    heads,
+  };
 }

@@ -7,7 +7,7 @@ interface StackProps {
   total?: number;
 }
 
-export function Stack({ index = "06", total = 8 }: StackProps) {
+export function Stack({ index = "05", total = 7 }: StackProps) {
   return (
     <Sheet index={index} slug="stack" total={total} title="Stack" id="stack">
       <ul className="divide-y divide-line border-y border-line">

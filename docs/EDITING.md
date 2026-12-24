@@ -1,12 +1,12 @@
 # Editing the site
 
-All personal text lives in one file, and projects and notes are MDX files. You never need to touch a component to change content.
+All personal text lives in `src/content/profile.ts`, the text of the hero's five tabs lives in `src/features/live-system/views.ts`, and projects and notes are MDX files. You never need to touch a component to change content.
 
 ## Change your profile
 
 Edit `src/content/profile.ts`. It is checked by a zod schema (`profile.schema.ts`) when the site builds, so a missing field fails the build with a clear message.
 
-It feeds the hero, about, "what I do", experience, stack, the 3D scene's layer labels (`stackLayers`), the footer, the résumé, `/uses`, `/now`, metadata, OG images, JSON-LD and RSS.
+It feeds the hero's first screen, about, experience, stack, the footer, the résumé, `/uses`, `/now`, metadata, OG images, JSON-LD and RSS.
 
 ## Add a project
 
@@ -42,7 +42,7 @@ node scripts/resume-pdf.mjs  # writes public/resume.pdf
 
 ## Regenerate the hero poster
 
-The reduced-motion / no-WebGL poster is a screenshot of the real 3D scene:
+The no-WebGL poster is a screenshot of the real system. Run this after a visual change to the hero:
 
 ```bash
 pnpm build && pnpm start &

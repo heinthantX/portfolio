@@ -5,7 +5,7 @@ Everything marked `[MOCK]` or `[CONFIRM]` in one list. Edit `src/content/profile
 ## Profile (`src/content/profile.ts`)
 
 - [ ] **Location**: currently "Bangkok time (UTC+7)". Pick the city/country to show, or keep only the time zone.
-- [ ] **Stack layer bullets** (`stackLayers[].points`): 3 capability lines per layer on the home hero, written for the MVP. Reword to match real work.
+- [ ] **Hero tab text** (`src/features/live-system/views.ts`): a title, a lead and points for each of the five tabs. Reword to match real work.
 - [ ] **Tagline**: "From the interface to the infrastructure." [MOCK]
 - [ ] **Bio**: the two paragraphs are a draft [MOCK]. Rewrite in your own voice.
 - [ ] **Availability**: "Open to full-stack and platform roles." [MOCK]. Set `open: false` to show a grey dot.
@@ -34,13 +34,12 @@ All six are `mock: true` drafts, hidden in production.
 - [ ] `k6-load-testing.mdx`
 - [ ] `zero-downtime-postgres-migrations.mdx`
 - [ ] `small-team-kubernetes.mdx`
-- [ ] `scroll-driven-3d-hero.mdx`: about this site. Check it against the real code, then set `mock: false`.
+- [ ] `scroll-driven-3d-hero.mdx`: describes a scroll-driven hero this site no longer has. Rewrite it for the live system, or delete it.
 
 ## Services
 
 - [ ] **Email delivery** for the contact form: Resend is wired in `src/features/contact/send.ts`. Add `RESEND_API_KEY`, `CONTACT_TO_EMAIL` and (after verifying your domain in Resend) `CONTACT_FROM_EMAIL` to the host's env. Without them, production shows visitors a mailto link instead.
 - [ ] **Site URL**: set `NEXT_PUBLIC_SITE_URL` when deploying (used by the sitemap, RSS, OG and JSON-LD).
-- [ ] **Hosting**: nothing has been deployed or pushed. Vercel or the Docker image both work (see README).
+- [ ] **Hosting**: nothing has been deployed. Vercel or the Docker image both work (see README).
 - [ ] **Burmese locale** (stretch): wanted or not?
 
-- [ ] `profile.intro` (hero description, added 03:25): "I design, build and run web and mobile products end to end: typed APIs, solid data models, fast interfaces, and the pipelines that ship them." Reword if it does not sound like you.

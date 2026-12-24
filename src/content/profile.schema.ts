@@ -4,7 +4,6 @@ export const profileSchema = z.object({
   name: z.string(),
   title: z.string(),
   tagline: z.string(),
-  intro: z.string(),
   bio: z.array(z.string()),
   pullQuote: z.string(),
   location: z.string(),
@@ -29,7 +28,6 @@ export const profileSchema = z.object({
       title: z.string(),
       stack: z.array(z.string()),
       pitch: z.string(),
-      cover: z.string(),
     }),
   ),
   experience: z.array(
@@ -45,8 +43,6 @@ export const profileSchema = z.object({
       id: z.enum(["interface", "api", "data", "infra", "tools"]),
       label: z.string(),
       tech: z.array(z.string()),
-      /** Concrete things delivered at this layer, shown on the home hero. */
-      points: z.array(z.string()).default([]),
     }),
   ),
   principles: z.array(

@@ -15,7 +15,7 @@ import {
   type WaveLayout,
 } from "./waveDriver";
 
-const IDS = ["about", "what-i-do", "experience", "work", "how-i-work", "stack", "notes", "contact"];
+const IDS = ["about", "experience", "work", "how-i-work", "stack", "notes", "contact"];
 const W = 1440;
 const H = 900;
 
@@ -30,6 +30,7 @@ function homeLayout(): WaveLayout {
     vh: H,
     yStart: 3200,
     yEnd: 3600 + IDS.length * 1200 - 300,
+    startX: 1000,
     endX: 400,
     sections,
     text: [{ l: 120, r: 700, t: 5000, b: 5080 }],
@@ -39,8 +40,7 @@ function homeLayout(): WaveLayout {
 
 /** Run the wave for `seconds` at 60 fps, at a fixed scroll. */
 function run(L: WaveLayout, scroll: number, seconds: number, st = createWave()) {
-  for (let i = 0; i < seconds * 60; i++)
-    stepWave(st, L, scroll, 1 / 60, { packets: true, flow: 1 });
+  for (let i = 0; i < seconds * 60; i++) stepWave(st, L, scroll, 1 / 60, { packets: true });
   return st;
 }
 const rowOf = (scroll: number, y: number) =>
@@ -49,13 +49,12 @@ const spineAt = (st: ReturnType<typeof createWave>, row: number) => table.at(st,
 
 describe("assign", () => {
   const st = createWave();
-  stepWave(st, homeLayout(), 0, 0, { packets: false, flow: 1 });
+  stepWave(st, homeLayout(), 0, 0, { packets: false });
   const ri = (r: (typeof REGIMES)[number]) => REGIMES.indexOf(r);
 
   it("starts on each section's base and ends on the funnel", () => {
     expect(assign(st, 0).map((r) => REGIMES[r])).toEqual([
       "river",
-      "pool",
       "braid",
       "pool",
       "fibre",
@@ -82,7 +81,7 @@ describe("assign", () => {
   });
 
   it("card sections lean to pool", () => {
-    for (const id of ["what-i-do", "work", "notes"])
+    for (const id of ["work", "notes"])
       expect(REGIMES[sectionRegimes(id, 1, false).base]).toBe("pool");
   });
 });
@@ -107,12 +106,22 @@ describe("stepWave", () => {
     }
   });
 
+  it("starts under the system the hero left, wherever that is", () => {
+    for (const startX of [300, 1000]) {
+      const L = { ...homeLayout(), startX };
+      const scroll = L.yStart - 400;
+      const st = run(L, scroll, 1);
+      const x = spineAt(st, rowOf(scroll, L.yStart + 40)) + W / 2;
+      expect(Math.abs(x - startX)).toBeLessThan(60);
+    }
+  });
+
   it("wanders both ways down the page, never along a straight line", () => {
     const L = homeLayout();
     const xs: number[] = [];
     for (let y = 4400; y < 10_000; y += 100) {
       const st = createWave();
-      stepWave(st, L, y - H / 2, 0, { packets: false, flow: 1 });
+      stepWave(st, L, y - H / 2, 0, { packets: false });
       xs.push(spineAt(st, rowOf(y - H / 2, y)));
     }
     expect(Math.min(...xs)).toBeLessThan(-0.05 * W);
@@ -162,7 +171,7 @@ describe("stepWave", () => {
     let maxN = 0;
     let resent = 0;
     for (let i = 0; i < 60 * 60; i++) {
-      stepWave(st, L, 6000, 1 / 60, { packets: true, flow: 1 });
+      stepWave(st, L, 6000, 1 / 60, { packets: true });
       maxN = Math.max(maxN, st.packets.length);
       acks += st.packets.filter((p) => p.dir < 0 && p.age === 1 / 60).length;
       resent += st.pend.length > 0 ? 1 : 0;
@@ -176,10 +185,10 @@ describe("stepWave", () => {
   it("stands still with dt = 0 (reduced motion)", () => {
     const L = homeLayout();
     const st = createWave();
-    stepWave(st, L, 6000, 0, { packets: false, flow: 1 });
+    stepWave(st, L, 6000, 0, { packets: false });
     const a = Array.from(st.table);
     const off = Array.from(st.off);
-    stepWave(st, L, 6000, 0, { packets: false, flow: 1 });
+    stepWave(st, L, 6000, 0, { packets: false });
     expect(Array.from(st.table)).toEqual(a);
     expect(Array.from(st.off)).toEqual(off);
     expect(st.packets).toHaveLength(0);

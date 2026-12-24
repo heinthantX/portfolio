@@ -1,0 +1,728 @@
+/* Two screens tall: the stage sticks while the page scrolls from the name to the system. */
+.hero {
+  --edge: 16px;
+  --deep: light-dark(#e3e8f3, #070c1a);
+  position: relative;
+  height: 200svh;
+}
+@media (min-width: 640px) {
+  .hero {
+    --edge: 24px;
+  }
+}
+@media (min-width: 1024px) {
+  .hero {
+    --edge: max(40px, calc(50vw - 600px));
+  }
+}
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  background: radial-gradient(70% 46% at 62% 84%, var(--deep), transparent);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+/* The scroll stops (snapping: globals.css). They are spacers, not the stage, so a phone's address
+   bar that grows or shrinks never moves a stop. */
+.stops {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.stops > div {
+  height: 100svh;
+}
+.stage button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- the name ---------- */
+
+/* Real text until the engine runs; the particles then copy its letters from where it stands. */
+.name {
+  --width: 4.95; /* of the name in Geist 700, in em */
+  position: absolute;
+  top: 36.1svh;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  font-size: min(70vw / var(--width), 122.9svh / var(--width));
+  font-weight: 700;
+  line-height: 0.932;
+  letter-spacing: -0.02727em;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+.stage[data-live] .name {
+  opacity: 0;
+}
+@media (max-aspect-ratio: 19 / 20) {
+  .name {
+    --width: 2.66; /* of its longer line */
+    top: 31.4svh;
+    font-size: min(84vw / var(--width), 26svh);
+  }
+  .name span {
+    display: block;
+  }
+}
+
+.intro {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0 20px clamp(28px, 7svh, 80px);
+  text-align: center;
+}
+.stage:not([data-at="name"]) .intro {
+  visibility: hidden;
+}
+.tagline {
+  margin-top: 12px;
+  font-size: clamp(20px, 2.4vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.pitch {
+  max-width: 46ch;
+  margin: 12px auto 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+.status {
+  margin-top: 18px;
+}
+.hint {
+  margin-top: 10px;
+  color: var(--muted);
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+}
+.touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .touch {
+    display: inline;
+  }
+  .mouse {
+    display: none;
+  }
+}
+@media (max-height: 640px) {
+  .hint {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .intro {
+    padding-bottom: clamp(16px, 4svh, 40px);
+  }
+  .pitch {
+    font-size: 15px;
+  }
+  .buttons {
+    margin-top: 16px;
+    gap: 8px;
+  }
+  .status {
+    margin-top: 14px;
+  }
+}
+
+/* ---------- the system ---------- */
+
+.ui {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.stage:not([data-at="system"]) .ui {
+  visibility: hidden;
+}
+.panel,
+.labels > button {
+  pointer-events: auto;
+}
+.stats,
+.trace,
+.read,
+.log,
+.tip,
+.labels > button {
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.panel {
+  position: absolute;
+  top: 50%;
+  left: var(--edge);
+  width: min(410px, 36vw);
+  margin-top: 28px;
+  transform: translateY(-50%);
+}
+.stats {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.stats dt {
+  color: var(--muted);
+}
+.stats dd {
+  font-family: var(--font-geist-sans), sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.stats dd[data-hot] {
+  color: var(--danger);
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+  transition: color 0.15s;
+}
+.tabs button:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.tabs button:hover,
+.tabs button[aria-selected="true"] {
+  color: var(--text);
+}
+.tabs i {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+/* display, not the hidden attribute, so the text still shows without JavaScript */
+.view {
+  display: none;
+}
+.view[data-on] {
+  display: block;
+}
+.copy {
+  min-height: 268px;
+  padding-top: 20px;
+}
+.copy h2 {
+  font-size: clamp(26px, 2.7vw, 38px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.copy p {
+  max-width: 46ch;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.copy ul {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.copy li {
+  position: relative;
+  padding: 3px 0 3px 18px;
+}
+.copy li::before {
+  content: "";
+  position: absolute;
+  top: 0.95em;
+  left: 0;
+  width: 9px;
+  height: 1px;
+  background: var(--primary);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 10px;
+  min-height: 98px;
+  margin-top: 16px;
+}
+/* The light under the pointer, and the flash a press leaves, are drawn below the label. */
+.control {
+  --glow: var(--primary);
+  height: 44px;
+  padding: 0 14px;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--surface);
+}
+.control:active {
+  transform: scale(0.96);
+}
+.control::before,
+.control::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: var(--y, 50%);
+  left: var(--x, 50%);
+  width: 180px;
+  height: 180px;
+  margin: -90px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow), transparent 68%);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 0.2s,
+    transform 0.3s;
+}
+@media (hover: hover) {
+  .control:hover::before {
+    opacity: 0.32;
+    transform: none;
+  }
+}
+.control[data-hit]::after {
+  animation: hit 0.5s ease-out;
+}
+@keyframes hit {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+.control[data-state="on"] {
+  --glow: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.control[aria-pressed="true"] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.more {
+  display: none;
+}
+
+.say {
+  min-height: 63px;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.say strong {
+  font-weight: 600;
+}
+
+.trace,
+.read {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.read,
+.ui:not([data-tab="0"]) .trace {
+  display: none;
+}
+.ui:not([data-tab="0"]) .read {
+  display: block;
+  min-height: 101px;
+}
+.trace > div {
+  display: grid;
+  grid-template-columns: 76px 1fr 58px;
+  align-items: center;
+  gap: 8px;
+  height: 18px;
+}
+.trace > div > span:first-child {
+  color: var(--muted);
+}
+.trace > div > span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.track {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+}
+.track i {
+  position: absolute;
+  inset: 0;
+  border-radius: 1px;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.track [data-span="network"] {
+  background: var(--muted);
+}
+.track [data-span="checks"] {
+  background: var(--text);
+}
+.track [data-span="handler"] {
+  background: var(--ok);
+}
+.track [data-span="sql"] {
+  background: light-dark(#2f5fd0, #6f95f2);
+}
+.read > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  height: 18px;
+  white-space: pre;
+}
+.read > div > span:first-child {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+}
+.read [data-tone="good"] {
+  color: var(--ok);
+}
+.read [data-tone="bad"] {
+  color: var(--danger);
+}
+.read [data-tone="wait"] {
+  color: var(--primary);
+}
+
+.log {
+  position: absolute;
+  right: var(--edge);
+  bottom: 24px;
+  width: min(400px, 34vw);
+  color: var(--muted);
+  text-align: right;
+}
+.log > div {
+  overflow: hidden;
+  line-height: 1.65;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.log > div:last-child {
+  color: var(--text);
+}
+
+.labels > button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    color 0.15s,
+    opacity 0.3s;
+}
+.labels > button[data-on] {
+  opacity: 1;
+}
+.labels > button:not([data-on]) {
+  pointer-events: none;
+}
+.labels > button:hover {
+  color: var(--text);
+}
+.tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tip span + span {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+/* ---------- short desktop windows ---------- */
+
+@media (min-width: 768px) and (max-height: 760px) {
+  .stats {
+    margin-bottom: 4px;
+  }
+  .stats dd {
+    font-size: 18px;
+  }
+  .copy {
+    min-height: 214px;
+    padding-top: 10px;
+  }
+  .copy ul,
+  .copy p,
+  .say,
+  .trace,
+  .read {
+    margin-top: 6px;
+  }
+  .controls {
+    margin-top: 8px;
+  }
+}
+@media (min-width: 768px) and (max-height: 700px) {
+  .panel {
+    top: 60px;
+    margin: 0;
+    transform: none;
+  }
+  .copy {
+    min-height: 0;
+  }
+  .copy h2 {
+    font-size: 25px;
+  }
+  .copy li {
+    padding-block: 2px;
+    font-size: 13px;
+  }
+  .controls {
+    gap: 8px;
+    min-height: 44px;
+  }
+  .control {
+    padding: 0 11px;
+  }
+  .say {
+    min-height: 42px;
+  }
+  .trace,
+  .read {
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+}
+@media (min-width: 768px) and (max-height: 560px) {
+  .panel {
+    width: 46vw;
+  }
+  .stats {
+    margin: 0;
+  }
+  .stats dd {
+    font-size: 15px;
+  }
+  .copy {
+    padding-top: 6px;
+  }
+  .copy h2 {
+    font-size: 21px;
+  }
+  .copy p {
+    margin-top: 2px;
+    font-size: 14px;
+  }
+  .controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .copy ul,
+  .log,
+  .ui .trace,
+  .ui:not([data-tab="0"]) .read {
+    display: none;
+  }
+}
+
+/* ---------- phones: numbers on top, the system, then the panel with its tabs at the thumb ---------- */
+
+@media (max-width: 767px) {
+  .ui {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .panel {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    width: auto;
+    margin: 0;
+    padding: 0 16px env(safe-area-inset-bottom);
+    background: linear-gradient(transparent, color-mix(in oklab, var(--bg) 80%, transparent) 28px);
+    transform: none;
+  }
+  .stats {
+    position: absolute;
+    top: 62px;
+    right: 16px;
+    left: 16px;
+    margin: 0;
+  }
+  .stats dd {
+    font-size: 17px;
+  }
+  .tabs {
+    order: 9;
+    margin: 8px -16px 0;
+    padding: 0 16px;
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .tabs button {
+    min-height: 52px;
+  }
+  .tabs i {
+    top: -1px;
+    bottom: auto;
+  }
+  .copy {
+    min-height: 0;
+    padding-top: 12px;
+  }
+  .copy h2 {
+    font-size: 22px;
+  }
+  .copy p {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+  .copy ul,
+  .log,
+  .ui .panel[data-listed] :is(.trace, .read) {
+    display: none;
+  }
+  .panel[data-listed] .copy ul {
+    display: block;
+  }
+  .controls {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin: 10px -16px 0;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .more {
+    display: block;
+    flex: none;
+    min-height: 44px;
+    padding: 0 4px;
+    color: var(--muted);
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .say {
+    min-height: 60px;
+    margin-top: 8px;
+    font-size: 13px;
+  }
+  .trace,
+  .read {
+    margin-top: 4px;
+    padding-top: 6px;
+  }
+  .trace > div {
+    height: 15px;
+  }
+  .read > div {
+    height: 16px;
+  }
+}
+/* small phones: the system needs the room more than the second line of text */
+@media (max-width: 767px) and (max-height: 600px) {
+  .copy p {
+    display: none;
+  }
+}
+
+/* ---------- no JavaScript: everything as plain text ---------- */
+
+@media (scripting: none) {
+  .hero,
+  .stage {
+    height: auto;
+  }
+  .stage {
+    position: static;
+    padding: 96px var(--edge) 48px;
+  }
+  .stage .name,
+  .stage .intro,
+  .stage .ui,
+  .stage .panel {
+    position: static;
+    width: auto;
+    margin: 0;
+    opacity: 1;
+    transform: none;
+    visibility: visible;
+  }
+  .stage .intro {
+    padding: 32px 0;
+  }
+  .stage .view {
+    display: block;
+    max-width: 48ch;
+  }
+  .stage :is(.canvas, .buttons a[href^="#"], .hint, .labels, .stats, .tabs, .controls, .say),
+  .stage :is(.trace, .read, .log, .tip),
+  .stops {
+    display: none;
+  }
+  .stage .copy ul {
+    display: block;
+  }
+}

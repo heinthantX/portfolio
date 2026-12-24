@@ -6,7 +6,7 @@ interface ExperienceProps {
   total?: number;
 }
 
-export function Experience({ index = "03", total = 8 }: ExperienceProps) {
+export function Experience({ index = "02", total = 7 }: ExperienceProps) {
   return (
     <Sheet index={index} slug="experience" total={total} title="Experience" id="experience">
       <div className="relative">

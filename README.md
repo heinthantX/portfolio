@@ -2,7 +2,7 @@
 
 Personal site of a full-stack & DevOps engineer. Next.js 16 (App Router, Cache Components), React Three Fiber, Lenis, Velite (MDX), Tailwind, shadcn/ui.
 
-The home hero is "Signal": one particle field that morphs, as you scroll, from the name into an interface, an API graph, data discs, an infra cluster and a shipped globe. Every route also has a light ambient 3D background. Dark and light mode follow the OS on first visit, and the 3D scenes change their mood with the theme.
+The home hero is a live system: your cursor stirs the name, which is made of particles, and one scroll turns it into a small simulated product (phone, API, pods, database). Five tabs explain its layers, and visitors can break it: kill a pod, spike the traffic, drop the index. Every route also has a light ambient 3D background. Dark and light mode follow the OS on first visit, and the 3D scenes change their mood with the theme.
 
 ## Run
 
@@ -12,7 +12,7 @@ pnpm dev            # http://localhost:3000
 docker compose up   # production build (standalone, non-root, healthcheck)
 ```
 
-Demo: [`public/media/demo.mp4`](public/media/demo.mp4) (59 s walkthrough; regenerate with `BASE_URL=… node scripts/demo-video.mjs`).
+Demo: [`public/media/demo.mp4`](public/media/demo.mp4) (29 s walkthrough; regenerate with `BASE_URL=… node scripts/demo-video.mjs`).
 
 ## Deploy
 
@@ -42,16 +42,18 @@ flowchart LR
   Profile[src/content/profile.ts + zod] --> Pages
   Velite --> Pages[App Router pages<br/>work · notes · resume · uses · contact]
   Pages --> SEO[metadata · OG image · sitemap · RSS · JSON-LD]
-  Pages --> Hero[signal-scene<br/>R3F particle morph]
+  Pages --> Hero[live-system<br/>WebGL particles + queue model]
   Pages --> Ambient[ambient-scene<br/>per-route background]
   Contact[contact form] -->|Server Action + zod + rate limit| Send[send.ts]
   Send -->|fetch| Resend[(Resend API)]
 ```
 
-- `src/features/signal-scene`: hero. `shapes.ts` builds the six point formations, `timeline.ts` maps scroll progress to a morph (pure function of progress), and `SignalHero` drives it with eased progress. Rendering pauses when the hero is off-screen or the tab is hidden.
+- `src/features/live-system`: hero. `model.ts` is a small queueing model (load, pods, index), `engine.ts` runs it and draws it on one raw WebGL canvas, `views.ts` holds the text and controls of the five tabs, `stops.ts` decides where a scroll stops. Drawing pauses when the hero is off-screen or the tab is hidden.
+- `src/features/home-stream`: the packet stream behind the rest of the home page.
+- `src/features/signal-scene`: the 404 scene, plus shader parts the stream shares.
 - `src/features/ambient-scene`: route backgrounds, masked behind the content column so text stays readable.
 - `src/features/contact`: Server Action, zod validation, in-memory rate limit (keyed by `x-real-ip`, else the last `x-forwarded-for` hop).
-- Scroll reveals are CSS scroll-driven animations (`animation-timeline: view()`). Smooth scroll is Lenis, with wheel deltas capped for high-sensitivity mice.
+- Scroll reveals use an IntersectionObserver and the Web Animations API; heading words use CSS view timelines. Smooth scroll is Lenis, with wheel deltas capped for high-sensitivity mice.
 - Security headers (nosniff, frame-ancestors none, HSTS, …) live in `next.config.ts`.
 
 ## Scripts
@@ -64,11 +66,10 @@ flowchart LR
 | `pnpm e2e` | Playwright e2e + axe on :3100 (run `pnpm build` first) |
 | `pnpm lhci` | Lighthouse CI budgets on :3200 |
 | `pnpm resume:pdf` | Regenerate `public/resume.pdf` from `/resume` (needs a running server) |
-| `pnpm hero:poster` | Regenerate the reduced-motion hero posters (needs a running server) |
+| `pnpm hero:poster` | Regenerate the no-WebGL hero posters (needs a running server) |
 
 See `docs/EDITING.md` to change content and `content/TODO-CONFIRM.md` for copy that still needs the owner's sign-off. Design decisions are in `docs/design/DECISIONS.md`.
 
 ## Known limitations
 
-- Reduced-motion and no-JS visitors see the tall scroll layout of the hero until hydration swaps in the static poster.
 - The rate limit is per process (in memory). Use a shared store (e.g. Redis) when running more than one instance.

@@ -1,78 +1,187 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-test.describe("Hero Scene & Timeline", () => {
-  test("desktop hero canvas, chapter rail navigation, and scroll persistence", async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name === "mobile", "desktop project only");
+const LAYERS = ["Interface", "API", "Cluster", "Data"];
 
-    await page.goto("/");
+/** The hero once its engine runs (software WebGL is slow to start). */
+async function openHero(page: Page) {
+  await page.goto("/");
+  await expect(page.locator('[data-part="stage"][data-live]')).toBeVisible({ timeout: 20000 });
+}
+/** Which stop the page rests on: 0 the name, 1 the system, 2 the page below. */
+const stop = (page: Page) =>
+  page.evaluate(() => {
+    const stage = document.querySelector('[data-part="stage"]');
+    return Math.round((window.scrollY / (stage?.clientHeight ?? 1)) * 100) / 100;
+  });
+const at = (page: Page, where: string) =>
+  expect(page.locator('[data-part="stage"]')).toHaveAttribute("data-at", where, { timeout: 10000 });
+const status = (page: Page) => page.locator('[data-part="panel"] [aria-live]');
 
-    // [data-stack-hero] present
-    const hero = page.locator("[data-stack-hero]");
-    await expect(hero).toBeVisible();
+test.describe("desktop hero", () => {
+  test.skip(({ isMobile }) => isMobile, "desktop project only");
 
-    // the sticky stage is there, and the home stream canvas (fixed behind the page) is drawing
-    // the hero within 15s
-    await expect(page.locator("[data-stack-stage]")).toBeVisible();
-    const canvas = page.locator('[data-home-stream][data-hero="true"] canvas');
-    await expect(canvas).toBeAttached({ timeout: 15000 });
-
-    // the chapter rail buttons exist (7)
-    const railButtons = page.locator('nav[aria-label="Hero chapters"] button');
-    await expect(railButtons).toHaveCount(7);
-
-    const initialScrollY = await page.evaluate(() => window.scrollY);
-
-    // clicking the 4th rail button (0-indexed: 3)
-    await railButtons.nth(3).click();
-
-    // scrolls the page down (window.scrollY increases)
-    await expect
-      .poll(async () => page.evaluate(() => window.scrollY), {
-        timeout: 5000,
-      })
-      .toBeGreaterThan(initialScrollY);
-
-    // and after ~2s the 4th becomes active (read whatever aria-current / data-active the rail uses)
-    await expect(railButtons.nth(3)).toHaveAttribute("data-active", "true", {
-      timeout: 5000,
-    });
-    await expect(railButtons.nth(3)).toHaveAttribute("aria-current", "step");
-
-    // reload at that scroll position keeps it active
-    await page.reload();
-    await expect(railButtons.nth(3)).toHaveAttribute("data-active", "true", {
-      timeout: 5000,
-    });
-    await expect(railButtons.nth(3)).toHaveAttribute("aria-current", "step");
+  test("the first button opens the system and moves the focus to its tabs", async ({ page }) => {
+    await openHero(page);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await page.getByRole("link", { name: "Open the live system" }).click();
+    await at(page, "system");
+    await expect.poll(() => stop(page)).toBe(1);
+    const tabs = page.getByRole("tab");
+    await expect(tabs).toHaveCount(5);
+    await expect(tabs.first()).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(page.getByRole("tab", { name: "Data" })).toBeFocused();
+    await expect(page.getByRole("tabpanel")).toContainText("Drop the index");
   });
 
-  test.describe("Reduced Motion", () => {
-    test.use({ reducedMotion: "reduce" });
+  test("a killed pod comes back, and the page says what happened", async ({ page }) => {
+    test.slow(); // the simulation runs slower than real time on software WebGL
+    await openHero(page);
+    await page.getByRole("link", { name: "Open the live system" }).click();
+    await at(page, "system");
+    await page.getByRole("tab", { name: "Cluster" }).click();
+    const pods = page.locator('[data-part="pods"]');
+    await expect(pods).toHaveText("3/3");
+    await page.getByRole("button", { name: "Kill a pod" }).click();
+    await expect(status(page)).toContainText("is gone", { timeout: 30000 });
+    await expect(pods).toHaveText("2/3");
+    await expect(pods).toHaveText("3/3", { timeout: 60000 });
+  });
 
-    test("reduced motion: no hero canvas or stream, poster img visible, chapter headings in normal flow", async ({
-      page,
-    }) => {
-      await page.goto("/");
+  test("one notch of the wheel moves one stop, both ways", async ({ page }) => {
+    await openHero(page);
+    await page.mouse.move(640, 300);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => stop(page)).toBe(1);
+    await page.waitForTimeout(600);
+    expect(await stop(page)).toBe(1);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(() => stop(page)).toBe(0);
+  });
 
-      // no canvas in the hero, and no home stream behind the page
-      const hero = page.locator("[data-stack-hero]");
-      await expect(hero).toBeVisible();
-      await expect(hero.locator("canvas")).toHaveCount(0);
-      await expect(page.locator("[data-home-stream]")).toHaveCount(0);
+  test("a reload keeps the place", async ({ page }) => {
+    await openHero(page);
+    await page.mouse.move(640, 300);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => stop(page)).toBe(1);
+    await page.reload();
+    await at(page, "system");
+    expect(await stop(page)).toBe(1);
+  });
+});
 
-      // the poster <img> for the current theme is visible
-      const poster = hero.locator("img:visible");
-      await expect(poster).toBeVisible();
+test.describe("phone hero", () => {
+  test.skip(({ isMobile }) => !isMobile, "mobile project only");
 
-      // all chapter headings (Interface, API, Data, Infrastructure, Shipped) are visible in normal flow
-      const headings = ["Interface", "API", "Data", "Infrastructure", "Shipped"];
-      for (const heading of headings) {
-        await expect(
-          hero.getByRole("heading", { name: new RegExp(`^${heading}`, "i") }),
-        ).toBeVisible();
-      }
-    });
+  test("a swipe of any strength moves one stop, and the page after it scrolls freely", async ({
+    page,
+  }) => {
+    await openHero(page);
+    const cdp = await page.context().newCDPSession(page);
+    const swipe = async (distance: number, speed: number) => {
+      await cdp.send("Input.synthesizeScrollGesture", {
+        x: 200,
+        y: distance > 0 ? 500 : 250,
+        yDistance: -distance,
+        speed,
+        gestureSourceType: "touch",
+        preventFling: false,
+      });
+      await page.waitForTimeout(1500);
+    };
+    for (const [distance, speed] of [
+      [60, 400],
+      [350, 3000],
+    ]) {
+      await swipe(distance, speed);
+      await expect.poll(() => stop(page)).toBe(1);
+      await swipe(-distance, speed);
+      await expect.poll(() => stop(page)).toBe(0);
+    }
+    await swipe(350, 3000);
+    await swipe(350, 3000);
+    await expect.poll(() => stop(page)).toBe(2);
+    await swipe(200, 800);
+    expect(await stop(page)).toBeGreaterThan(2.1);
+  });
+
+  test("the panel fits, and a tap on a tab answers", async ({ page }) => {
+    await openHero(page);
+    await page.getByRole("link", { name: "Open the live system" }).tap();
+    await at(page, "system");
+    for (const name of LAYERS) {
+      const tab = page.getByRole("tab", { name });
+      await tab.tap();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect(tab).toBeInViewport({ ratio: 1 });
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+  });
+});
+
+// Snapping, or a scroll still on its way, used to pull the next page down to its footer.
+for (const [when, wait] of [
+  ["at rest", 1500],
+  ["while the hero still scrolls", 0],
+] as const)
+  test(`the next page opens at its top, left ${when}`, async ({ page, isMobile }) => {
+    test.skip(isMobile && !wait, "a phone's smooth scroll cannot be stopped from the page");
+    await openHero(page);
+    await page.getByRole("link", { name: "Open the live system" }).click();
+    await page.waitForTimeout(wait);
+    await page.evaluate(() =>
+      document.querySelector<HTMLAnchorElement>('header a[href="/work"]')?.click(),
+    );
+    await page.waitForURL("**/work");
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+test.describe("reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("the system still answers, without the tour or the stream", async ({ page }) => {
+    await openHero(page);
+    await expect(page.locator("[data-home-stream]")).toHaveCount(0);
+    await page.getByRole("link", { name: "Open the live system" }).click();
+    await at(page, "system");
+    await expect(page.getByRole("button", { name: "Play the tour" })).toBeVisible();
+    await page.getByRole("tab", { name: "Cluster" }).click();
+    await page.getByRole("button", { name: "Kill a pod" }).click();
+    await expect(status(page)).toContainText("is gone");
+  });
+});
+
+test("without WebGL the hero is a picture and plain text", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...args: unknown[]
+    ) {
+      return String(args[0]).includes("webgl")
+        ? null
+        : (original as (...a: unknown[]) => unknown).apply(this, args);
+    } as typeof original;
+  });
+  await page.goto("/");
+  const hero = page.locator('[data-live-hero="static"]');
+  await expect(hero.locator("img:visible")).toHaveCount(1);
+  for (const layer of LAYERS) await expect(hero.getByText(layer, { exact: true })).toBeVisible();
+  await expect(hero.getByRole("heading", { level: 2 })).toHaveCount(LAYERS.length);
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("every tab's text is in the page", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator('[role="tabpanel"] h2')).toHaveCount(5);
+    for (const title of await page.locator('[role="tabpanel"] h2').all())
+      await expect(title).toBeVisible();
   });
 });

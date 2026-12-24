@@ -6,7 +6,6 @@ import { FeaturedWork } from "./featured-work";
 import { HowIWork } from "./how-i-work";
 import { LatestNotes } from "./latest-notes";
 import { Stack } from "./stack";
-import { WhatIDo } from "./what-i-do";
 
 interface SectionItem {
   id: string;
@@ -15,7 +14,6 @@ interface SectionItem {
 
 export function HomeSections() {
   const visibleSections: SectionItem[] = [
-    { id: "what-i-do", Component: WhatIDo },
     { id: "experience", Component: Experience },
     ...(featuredWork.length > 0 ? [{ id: "work", Component: FeaturedWork }] : []),
     { id: "how-i-work", Component: HowIWork },

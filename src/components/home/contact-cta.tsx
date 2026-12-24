@@ -10,7 +10,7 @@ interface ContactCTAProps {
   total?: number;
 }
 
-export function ContactCTA({ index = "08", total = 8 }: ContactCTAProps) {
+export function ContactCTA({ index = "07", total = 7 }: ContactCTAProps) {
   return (
     <Sheet index={index} slug="contact" total={total} title="Contact" id="contact">
       <div className="max-w-[54rem]">

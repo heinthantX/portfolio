@@ -1,12 +1,14 @@
-// Screenshot the real 3D scene in its final "deployed" state, in both themes, as the
-// reduced-motion / no-WebGL poster. Needs a running server (pnpm build && pnpm start).
+// Screenshot the hero's live system at rest, in both themes, as the picture shown without WebGL.
+// Needs a running server (pnpm build && pnpm start).
 // usage: node scripts/hero-poster.mjs   (BASE_URL defaults to http://localhost:3000)
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
+// The Mac's GPU when there is one; software WebGL elsewhere.
+const gl = process.platform === "darwin" ? "metal" : "swiftshader";
 const browser = await chromium.launch({
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  args: [`--use-angle=${gl}`, "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
 
 for (const theme of ["dark", "light"]) {
@@ -14,31 +16,24 @@ for (const theme of ["dark", "light"]) {
   await context.addInitScript((t) => localStorage.setItem("theme", t), theme);
   const page = await context.newPage();
   await page.goto(base, { waitUntil: "networkidle" });
-  const canvas = page.locator("[data-stack-stage] canvas").first();
-  await canvas.waitFor({ state: "visible", timeout: 30000 });
-  // Scroll to the end of the hero track so the timeline sits at progress 1 (DEPLOYED).
-  await page.evaluate(() => {
-    const hero = document.querySelector("[data-stack-hero]");
-    if (!hero) throw new Error("no [data-stack-hero]");
-    const end = hero.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
-    window.scrollTo(0, end - 2);
+  await page.locator('[data-part="stage"][data-live]').waitFor({ timeout: 30000 });
+  await page.getByRole("link", { name: "Open the live system" }).click();
+  await page.getByRole("button", { name: "Stop the tour" }).click();
+  await page.getByRole("tab", { name: "System" }).click();
+  await page.waitForTimeout(5000);
+  // Only the drawing: hide the page over it, then cut a square around the room beside the panel.
+  const room = await page.evaluate(() => {
+    const panel = document.querySelector('[data-part="panel"]').getBoundingClientRect();
+    return { left: panel.right + 24, right: window.innerWidth - 16 };
   });
-  await page.waitForTimeout(4000);
-  // Only the 3D: hide the HTML drawn over the canvas (text, header, dev badge), then crop a square around the formation.
   await page.addStyleTag({
     content:
-      "body * { visibility: hidden !important; } [data-stack-stage] canvas { visibility: visible !important; }",
+      "body * { visibility: hidden !important; } [data-live-hero] canvas { visibility: visible !important; }",
   });
   await page.waitForTimeout(300);
-  const box = await canvas.boundingBox();
-  const side = Math.round(box.height * 0.8);
+  const side = 920;
   const png = await page.screenshot({
-    clip: {
-      x: box.x + (box.width - side) / 2,
-      y: box.y + box.height * 0.04,
-      width: side,
-      height: side,
-    },
+    clip: { x: (room.left + room.right - side) / 2, y: 64, width: side, height: side },
   });
   const out = `public/media/hero-poster-${theme}.avif`;
   await sharp(png).avif({ quality: 55 }).toFile(out);

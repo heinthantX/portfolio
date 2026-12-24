@@ -47,7 +47,7 @@ flowchart TD
     MDXContent[MDX Case Studies and Notes] --> VeliteEngine
     VeliteEngine --> TypeSafeData[Generated TypeScript Collections]
     TypeSafeData --> NextApp[Next.js 16 App Router]
-    NextApp --> HeroScene[R3F 3D Stack Scene and GSAP]
+    NextApp --> HeroScene[WebGL Live System]
     NextApp --> ContentPages[Server and Client Rendered Views]
     Workflow[Multi-Agent Workflow: Plan, Build, Review] --> QualityGates[Deterministic Verification Gates]
     QualityGates --> BiomeCheck[Biome Lint and Format]
@@ -59,13 +59,13 @@ flowchart TD
 
 The architecture centers on Next.js 16 using React Server Components by default, reserving client components for interactive boundaries such as the 3D canvas and command palette. Content management relies on Velite, compiling MDX files into type-safe JavaScript data objects validated against Zod schemas at build time.
 
-The 3D hero visualization uses React Three Fiber and GSAP ScrollTrigger, separating timeline progress from rendering logic so that frame calculations remain decoupled from React state updates. Quality assurance is codified into an automated verification harness where Biome, Vitest, Playwright, and Lighthouse CI enforce standards.
+The home hero is a small simulated product drawn with raw WebGL: a queueing model computes latency, failures and pod count from the load, and one engine draws it. Frame calculations stay out of React state, so the text and controls render only when a control changes. Quality assurance is codified into an automated verification harness where Biome, Vitest, Playwright, and Lighthouse CI enforce standards.
 
 ## What I built
 
 I designed and constructed the portfolio application from initial scaffold to containerized artifact:
 
-- Interactive 3D Stack Scene: Created a custom 3D stack scene representing Interface, API, Data, and Infrastructure layers using instanced meshes. Integrated Lenis smooth scrolling with GSAP timelines to scrub through architectural layers, while implementing an image fallback for reduced-motion users.
+- Live System Hero: Built a particle name that turns into a running system with a phone, an API, pods and a database. Visitors can kill pods, spike the traffic or drop the index and watch the numbers follow. Includes a tour, keyboard control, one-stop scrolling on phones, and an image fallback for browsers without WebGL.
 - Type-Safe Content Pipeline: Configured Velite to govern projects and technical notes, creating strict schemas that validate frontmatter properties, tags, and metadata during build time.
 - Modern Code Quality Harness: Established a tooling pipeline using Biome for rapid formatting and linting across the codebase.
 - Automated Testing and Dockerization: Created unit tests with Vitest, end-to-end tests with Playwright including automated accessibility audits via axe-core, and configured multi-stage Docker builds with standalone Next.js output.
@@ -77,14 +77,14 @@ I designed and constructed the portfolio application from initial scaffold to co
 The implementation successfully demonstrates how advanced visual design and disciplined software engineering coexist:
 
 - Multi-agent development: Splitting planning, implementation, and review across specialized agents kept each change small and reviewable, with deterministic test gates guarding every merge.
-- Resilient visual fallbacks: The scroll-driven 3D scene loads asynchronously without degrading content delivery, layout stability, or accessibility.
+- Resilient visual fallbacks: The live system loads asynchronously without degrading content delivery, layout stability, or accessibility.
 - Standalone container delivery: The resulting Docker image runs reliably in standalone mode, packaged for deployment across containerized infrastructure.
 - Zero invented metrics: The platform reflects verified software engineering facts, avoiding artificial performance claims.
 
 ## Stack
 
 - Next.js 16: React framework utilizing the App Router and React Server Components.
-- React Three Fiber: Declarative Three.js wrapper powering the interactive scroll-driven 3D hero scene.
+- WebGL and React Three Fiber: Raw WebGL for the hero, Three.js for the particle stream and page backgrounds.
 - Velite: Type-safe MDX content compilation pipeline with automated Zod schema validation.
 - Tailwind CSS v4: Modern styling engine using OKLCH CSS variables for seamless theme adaptation.
 - Biome: High-speed linter and formatter maintaining strict code quality across the repository.

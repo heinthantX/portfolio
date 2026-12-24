@@ -195,6 +195,22 @@ html.lenis body {
   overflow: hidden;
 }
 
+/* The home hero's scroll stops (features/live-system). Touch screens snap natively, one swipe per
+   stop; a mouse wheel is steered in JavaScript, which would fight a CSS snap. Past the stops the
+   page scrolls freely: the last snap area is taller than the screen. */
+@media (pointer: coarse) {
+  html[data-stops] {
+    scroll-snap-type: y mandatory;
+  }
+  [data-stop] {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  html[data-stops] footer {
+    scroll-snap-align: end;
+  }
+}
+
 /* Scroll reveals: native scroll-driven animations, so nothing touches the DOM before hydration.
    Browsers without animation-timeline (and reduced motion) just show the content. */
 @media (prefers-reduced-motion: no-preference) {
@@ -258,31 +274,6 @@ html.lenis body {
   [data-words="load"] [data-w] {
     animation: word-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
     animation-delay: calc(0.5s + var(--i) * min(45ms, 1s / var(--n)));
-  }
-  /* Sticky hero: an ancestor writes --reveal (0..1) from the scroll loop; ~5 words are mid-reveal
-     at once, each flipping up from below its line. Lines ([data-line]) arrive a beat apart via --d. */
-  [data-words="driven"] [data-w] {
-    --t: clamp(0, calc((var(--reveal, 1) * (var(--n) + 5) - var(--i)) / 5), 1);
-    opacity: calc(0.04 + 0.96 * var(--t));
-    transform: perspective(30em) translateY(calc((1 - var(--t)) * 0.9em))
-      rotateX(calc((1 - var(--t)) * -75deg)) scale(calc(0.9 + 0.1 * var(--t)));
-  }
-  /* signal words ignite as they land */
-  [data-words="driven"] [data-w].text-signal {
-    text-shadow: 0 0 calc(sin(var(--t) * 180deg) * 22px)
-      color-mix(in oklab, var(--accent) 75%, transparent);
-  }
-  [data-line] {
-    --t: clamp(0, calc((var(--reveal, 1) - var(--d, 0)) * 4), 1);
-    opacity: calc(0.04 + 0.96 * var(--t));
-    transform: translateY(calc((1 - var(--t)) * 1.4em)) scale(calc(0.96 + 0.04 * var(--t)));
-  }
-  /* blur only where the GPU budget allows it (not on phones, where cards sit on a backdrop blur) */
-  @media (min-width: 768px) {
-    [data-words="driven"] [data-w],
-    [data-line] {
-      filter: blur(calc((1 - var(--t)) * 14px));
-    }
   }
 }
 [data-w] {

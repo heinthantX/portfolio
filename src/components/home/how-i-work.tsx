@@ -6,7 +6,7 @@ interface HowIWorkProps {
   total?: number;
 }
 
-export function HowIWork({ index = "05", total = 8 }: HowIWorkProps) {
+export function HowIWork({ index = "04", total = 7 }: HowIWorkProps) {
   return (
     <Sheet index={index} slug="how-i-work" total={total} title="How I work" id="how-i-work">
       <div className="grid grid-cols-1 gap-8 sm:gap-12 md:grid-cols-2 lg:gap-16">

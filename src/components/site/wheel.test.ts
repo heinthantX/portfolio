@@ -30,4 +30,14 @@ describe("interceptWheel", () => {
     release();
     expect(routeWheel(data("wheel", 40))).toBe(true);
   });
+
+  it("or leave it to the browser", () => {
+    const release = interceptWheel(() => "native");
+    const left = data("wheel", 40);
+    expect(routeWheel(left)).toBe(false);
+    expect(
+      (left.event as unknown as { preventDefault: () => void }).preventDefault,
+    ).not.toHaveBeenCalled();
+    release();
+  });
 });

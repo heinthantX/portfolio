@@ -20,17 +20,12 @@ _Decision_
 
 Chose one Lenis tuning (`lerp` 0.2, `wheelMultiplier` 1) on every route over per-route `RouteFeel`. Owner asked to stop slowing the whole page and to remove other pages' scroll restrictions. Source: `src/components/site/smooth-scroll.tsx`, 2026-11-07.
 
-## Hero wheel: speed threshold instead of free mode
+## Hero scroll: two stops, native snap on touch
 _Decision_
 
-Chose a speed threshold over a free/fling mode: a fast gesture steps one chapter, a slow one scrubs. Owner: any scroll faster than the threshold should only go to the next page. Threshold is about 422 px/s at a 900 px viewport (src: `src/features/signal-scene/useChapterSnap.ts`, 2026-11-07). A fast gesture on the last chapter follows, so the page leaves the hero.
+Chose two stops (name, system) over seven chapters. Touch uses CSS scroll snap (`html[data-stops]`), because the old JS threshold fought the phone's own scrolling and swipes got lost. Mouse and trackpad keep a JS gate, because browsers do not snap a wheel notch to a full screen. Source: `src/features/live-system/stops.ts`, 2026-12-24. Spec: `docs/specs/live-system.md`.
 
-## Slow wheel holds before finishing
+## Hero is raw WebGL and a model, not R3F and a timeline
 _Decision_
 
-Chose a 1.2 s hold after a slow gesture stops over finishing at once, so resting fingers pause the morph mid-way. Browsers cannot see trackpad fingers, so a still hold and a still release look alike. Eight shrinking deltas in a row count as inertia (release) and finish after GAP_MS 160. Source: `src/features/signal-scene/useChapterSnap.ts` (`endGesture`), 2026-11-07. Spec: `docs/specs/signal-hero-pace.md`.
-
-## Hero guide quiet clock
-_Decision_
-
-Chose a quiet clock over fixed spacing. Owner: time it from settle on the page, 4.5 s quiet before the session's first play, 15 s after. Quiet marks: last input, settle, last start, page ready. Chose sessionStorage per tab over localStorage's 60 s rule. Runs on every chapter 0–6, not chapter 0 only. Source: `src/features/signal-scene/useHeroGuide.ts`, 2026-11-07. Spec: `docs/specs/hero-guide.md`.
+Chose one raw WebGL1 canvas fed by a queueing model over a scripted three.js timeline. Clicks have to change the system, and a model gives a true result for every order of clicks. Source: `src/features/live-system/model.ts` and `engine.ts`, 2026-12-24. Spec: `docs/specs/live-system.md`.

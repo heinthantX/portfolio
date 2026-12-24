@@ -1,34 +1,17 @@
 "use client";
 
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { type LenisRef, ReactLenis, useLenis } from "lenis/react";
-import { useEffect, useRef } from "react";
+import { ReactLenis } from "lenis/react";
 import { routeWheel } from "./wheel";
-
-gsap.registerPlugin(ScrollTrigger);
 
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Lenis smooth scroll on GSAP's ticker so ScrollTrigger stays in sync. Native scroll for reduced motion. */
+/** Lenis smooth scroll on every route. Native scroll for reduced motion. */
 export function SmoothScroll({ children }: { children: React.ReactNode }) {
-  const lenisRef = useRef<LenisRef>(null);
-
-  useEffect(() => {
-    // Resolve the instance on every tick: ReactLenis creates it after this effect runs.
-    const tick = (time: number) => lenisRef.current?.lenis?.raf(time * 1000);
-    gsap.ticker.add(tick);
-    gsap.ticker.lagSmoothing(0);
-    return () => gsap.ticker.remove(tick);
-  }, []);
-
   return (
     <ReactLenis
       root
-      ref={lenisRef}
       options={{
-        autoRaf: false,
         lerp: 0.2,
         wheelMultiplier: 1,
         smoothWheel: !reducedMotion(),
@@ -36,13 +19,7 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
         virtualScroll: routeWheel,
       }}
     >
-      <ScrollTriggerSync />
       {children}
     </ReactLenis>
   );
-}
-
-function ScrollTriggerSync() {
-  useLenis(ScrollTrigger.update);
-  return null;
 }

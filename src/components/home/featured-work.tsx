@@ -11,7 +11,7 @@ interface FeaturedWorkProps {
   total?: number;
 }
 
-export function FeaturedWork({ index = "04", total = 8 }: FeaturedWorkProps) {
+export function FeaturedWork({ index = "03", total = 7 }: FeaturedWorkProps) {
   if (featuredWork.length === 0) {
     return null;
   }

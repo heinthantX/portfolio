@@ -1,6 +1,6 @@
 # Ambient scene (sub-page backgrounds)
 
-Rationale: `docs/design/DECISIONS.md` (D6 for the ambient canvas, D8 for vertical-only motion, D10 for firing networks). Hero scene: `docs/specs/signal-hero.md`.
+Rationale: `docs/design/DECISIONS.md` (D6 for the ambient canvas, D8 for vertical-only motion, D10 for firing networks). Hero scene: `docs/specs/live-system.md`.
 
 ## Architecture
 - Source: `src/features/ambient-scene/`.

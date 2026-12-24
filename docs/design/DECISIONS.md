@@ -264,3 +264,15 @@ Owner asked whether the object itself should flow while scrolling instead of sta
 ## D25: Home page stream after "shipped" (2026-10-24)
 
 Owner asked for "the network packets to stream flow ... after shipped" and chose "Flows down home page". The D21 stream returns on `/` only: the hero's particles dissolve out of the shipped globe and become the stream behind the rest of the home page, ending in a gold funnel at Contact. Other routes keep their AmbientBackground variants, so D22's revert of the site-wide version stands. One fixed canvas on home (`src/features/home-stream/`), mounted from the layout so it fades instead of popping on route change. Shipped now rests at 92.5% of hero scroll to make room for the hand-off. Spec: `docs/specs/home-stream.md`. The stream bends around every section heading (noise-seeded detour, owner's "bending around headers"), and the hero/stream clock is monotonic so a paused frameloop can't leave the shipped globe stuck (fixes.md).
+
+## D26: The hero is a live system you can break (2026-12-24)
+
+Owner: seven chapters felt "too boring and too small context", should show "cool stuff" and be "more informative", and scrolling on phones did not work with the threshold.
+
+- **Two stops instead of seven chapters.** The name in particles, then one simulated product: phone, API, pods, database. Five tabs (System, Interface, API, Cluster, Data) carry the text that was spread over the chapters, so more is readable at once. The right-edge rail is gone.
+- **Real reactions, not a film.** A queueing model computes latency, failures and pod count. Visitors kill pods, spike traffic, drop the index, go offline or send a bad request, and the numbers follow. A tour plays the same actions until the visitor touches something.
+- **The name reacts to hover, click and hold:** whirlpool, blast, galaxy; three quick clicks spell "200 OK".
+- **Phones snap in CSS.** The old JS threshold fought the phone's own scrolling. Wheel and trackpad keep a JS gate: one gesture, one stop.
+- **Raw WebGL instead of React Three Fiber** for the hero: one canvas and no scene graph for particles that change every frame. The 404 page and the home stream stay on three.js.
+- **Removed:** the "What I do" section (the tabs say it better; the résumé keeps the list), its cover images, the hero guide, and the chapter pace settings.
+- **Supersedes** the chapter parts of D9 to D18, D23 and D24. D8 (no sideways motion) stays in force. D25's stream stays and now starts under the system.

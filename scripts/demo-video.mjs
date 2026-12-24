@@ -50,7 +50,10 @@ await page.mouse.move(900, 400);
 await glide(1400);
 await page.waitForTimeout(800);
 await page.goto(`${base}/work`, { waitUntil: "networkidle" });
-await page.waitForTimeout(1500);
+// the building site: watch it work, then knock the app down
+await page.waitForTimeout(6000);
+await page.mouse.click(1000, 250);
+await page.waitForTimeout(3500);
 await glide(900, 40);
 await page.waitForTimeout(800);
 await page

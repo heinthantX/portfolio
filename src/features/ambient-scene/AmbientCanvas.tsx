@@ -434,7 +434,7 @@ function Rig({ s, children }: { s: Shared; children: ReactNode }) {
 const SCENES = { build: Builds, sheets: Sheets, field: Field, graph: Graph, packets: Packets };
 
 export default function AmbientCanvas({ variant }: { variant: AmbientVariant }) {
-  const [hidden, setHidden] = useState(false);
+  const [paused, setPaused] = useState(false);
   const s = useMemo<Shared>(() => {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const low = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
@@ -458,16 +458,21 @@ export default function AmbientCanvas({ variant }: { variant: AmbientVariant }) 
   }, []);
 
   useEffect(() => {
-    const onVis = () => setHidden(document.hidden);
+    // nobody sees it in a hidden tab or behind the open phone menu, which needs the frames
+    const html = document.documentElement;
+    const pause = () => setPaused(document.hidden || html.hasAttribute("data-menu"));
+    const menu = new MutationObserver(pause);
+    menu.observe(html, { attributeFilter: ["data-menu"] });
     const onMove = (e: PointerEvent) => {
       s.moved = true;
       s.x = (e.clientX / window.innerWidth) * 2 - 1;
       s.y = -((e.clientY / window.innerHeight) * 2 - 1);
     };
-    document.addEventListener("visibilitychange", onVis);
+    document.addEventListener("visibilitychange", pause);
     if (!s.still) window.addEventListener("pointermove", onMove, { passive: true });
     return () => {
-      document.removeEventListener("visibilitychange", onVis);
+      menu.disconnect();
+      document.removeEventListener("visibilitychange", pause);
       window.removeEventListener("pointermove", onMove);
     };
   }, [s]);
@@ -476,7 +481,7 @@ export default function AmbientCanvas({ variant }: { variant: AmbientVariant }) 
 
   return (
     <Canvas
-      frameloop={s.still ? "demand" : hidden ? "never" : "always"}
+      frameloop={s.still ? "demand" : paused ? "never" : "always"}
       dpr={[1, 1.5]}
       camera={{ position: [0, 0, CAMERA_Z], fov: 45 }}
       gl={{ antialias: false, alpha: true, powerPreference: "low-power" }}

@@ -70,8 +70,14 @@ export function CommandMenu({ items }: CommandMenuProps) {
         setOpen((prev) => !prev);
       }
     };
+    // the phone menu has a Search button of its own
+    const show = () => setOpen(true);
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("open-search", show);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("open-search", show);
+    };
   }, []);
 
   const handleOpenChange = (nextOpen: boolean) => {

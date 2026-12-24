@@ -1,21 +1,19 @@
 "use client";
 
-import { House, Menu, X } from "lucide-react";
+import { House } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { nav } from "./nav";
+import { isActive, nav } from "./nav";
 import { blurbs, previews } from "./nav-preview";
 import { type Box, PAD_X, PAD_Y, R, StringDriver, type Want } from "./nav-string";
 
-const active = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
-
-/** Header links. Off the home page a Home link leads the list. On mobile the list moves into MobileMenu and Home stays as an icon. */
+/** Header links. Off the home page a Home link leads the list. On mobile the list moves into mobile-menu.tsx and Home stays as an icon. */
 export function MainNav() {
   const path = usePathname();
   const home = path !== "/";
   const links = home ? [{ href: "/", label: "Home" }, ...nav] : nav;
-  const current = links.find((l) => l.href !== "/" && active(path, l.href))?.href ?? null;
+  const current = links.find((l) => l.href !== "/" && isActive(path, l.href))?.href ?? null;
   // a clicked link is the rest target at once, so the string slides to its underline instead of
   // waiting on the route (and, for Home, to nothing); the route catching up clears it
   const [clicked, setClicked] = useState<string>();
@@ -103,7 +101,7 @@ export function MainNav() {
             >
               <Link
                 href={item.href}
-                aria-current={item.href !== "/" && active(path, item.href) ? "page" : undefined}
+                aria-current={item.href !== "/" && isActive(path, item.href) ? "page" : undefined}
                 // the arrow follows the same state as the card, so the two never disagree
                 data-hover={hover?.href === item.href ? "" : undefined}
                 className="nav-shot hover:text-text data-hover:text-text aria-[current=page]:text-text"
@@ -268,78 +266,6 @@ function NavString({ hrefs, want }: { hrefs: string[]; want: Want }) {
         </g>
       </svg>
     </>
-  );
-}
-
-/** Mobile menu: a hamburger whose panel drops from the top-right corner. Closes on navigation, Esc or an outside tap. */
-export function MobileMenu() {
-  const path = usePathname();
-  const links = path !== "/" ? [{ href: "/", label: "Home" }, ...nav] : nav;
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: close whenever the route changes
-  useEffect(() => setOpen(false), [path]);
-  useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    const tap = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("keydown", key);
-    document.addEventListener("pointerdown", tap);
-    return () => {
-      document.removeEventListener("keydown", key);
-      document.removeEventListener("pointerdown", tap);
-    };
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative md:hidden">
-      <button
-        type="button"
-        aria-label={open ? "Close menu" : "Open menu"}
-        aria-expanded={open}
-        aria-controls="mobile-menu"
-        onClick={() => setOpen((o) => !o)}
-        className="flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-text"
-      >
-        {/* keyed so the icon spins in on each toggle */}
-        <span key={open ? "x" : "m"} className="menu-icon">
-          {open ? (
-            <X className="size-5" aria-hidden="true" />
-          ) : (
-            <Menu className="size-5" aria-hidden="true" />
-          )}
-        </span>
-      </button>
-      <nav
-        id="mobile-menu"
-        aria-label="Main"
-        data-open={open ? "" : undefined}
-        inert={!open}
-        className="mobile-menu absolute top-full right-0 mt-2 w-max min-w-32 origin-top-right rounded-lg border border-line bg-surface/95 p-1.5 shadow-2xl backdrop-blur-md"
-      >
-        <ul className="font-mono text-[0.875rem]">
-          {links.map((item, i) => (
-            <li key={item.href} style={{ "--i": i } as React.CSSProperties}>
-              <Link
-                href={item.href}
-                aria-current={
-                  active(path, item.href) && (item.href !== "/" || path === "/")
-                    ? "page"
-                    : undefined
-                }
-                onClick={() => setOpen(false)}
-                className="block rounded-md py-2.5 pr-8 pl-3 text-muted-foreground transition-colors hover:bg-surface-2 hover:text-text aria-[current=page]:text-text"
-              >
-                {item.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </div>
   );
 }
 

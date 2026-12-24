@@ -17,7 +17,7 @@ export default function ContactPage() {
     <section className="pt-32 pb-24" data-paras>
       <Container>
         <div className="max-w-[68ch]">
-          <Eyebrow>07 / contact</Eyebrow>
+          <Eyebrow>05 / contact</Eyebrow>
           <h1 className="mt-4 text-[length:var(--text-h1)] text-balance">
             <ScrollWords as="span" mode="load" text="Let’s ship something that holds up." />
           </h1>

@@ -740,72 +740,235 @@ nav[data-pinned] .nav-shot[data-hover] .shot-head {
   }
 }
 
-/* Mobile menu (main-nav.tsx): the panel drops from the hamburger in the top-right corner, then
-   each link swings in from the right one after another with a little overshoot. */
-.mobile-menu {
-  transition:
-    opacity 180ms ease,
-    scale 260ms cubic-bezier(0.2, 0.9, 0.3, 1.3),
-    translate 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+/* Phone menu (mobile-menu.tsx, dot-wave.ts): a canvas of dots grows out of the hamburger until it
+   covers the page, then the names rise out of their own line, one by one. It sits in the header,
+   under the header's other content, so the logo and the button stay on top. */
+.menu-button {
+  position: relative;
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
 }
-.mobile-menu:not([data-open]) {
+.menu-button:active {
+  background: var(--surface-2);
+}
+.menu-button i {
+  position: absolute;
+  top: 21px;
+  left: 12px;
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--text);
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1),
+    opacity 0.2s,
+    width 0.3s var(--ease-enter);
+}
+.menu-button i:first-child {
+  transform: translateY(-6px);
+}
+.menu-button i:nth-child(2) {
+  width: 14px;
+}
+.menu-button i:last-child {
+  transform: translateY(6px);
+}
+.menu-button:is(:hover, :focus-visible) i:nth-child(2) {
+  width: 20px;
+}
+.menu-button[aria-expanded="true"] i:first-child {
+  transform: rotate(45deg);
+}
+.menu-button[aria-expanded="true"] i:nth-child(2) {
   opacity: 0;
-  scale: 0.85;
-  translate: 0 -10px;
-  pointer-events: none;
+  transform: scaleX(0.2);
 }
-.mobile-menu[data-open] li {
-  animation: menu-item-in 460ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  animation-delay: calc(60ms + var(--i, 0) * 55ms);
+.menu-button[aria-expanded="true"] i:last-child {
+  transform: rotate(-45deg);
 }
-@keyframes menu-item-in {
-  from {
-    opacity: 0;
-    translate: 28px -6px;
-    rotate: 4deg;
-  }
-  60% {
-    opacity: 1;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-    rotate: 0deg;
-  }
+
+.dot-menu {
+  /* a row per page, as tall as the phone allows */
+  --row: clamp(40px, calc((100dvh - 156px) / var(--n)), 84px);
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 100dvh;
+  overflow: hidden;
+  visibility: hidden;
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  transition: visibility 0s 0.5s;
 }
-.mobile-menu a {
+.dot-menu[data-open] {
+  visibility: visible;
+  transition: none;
+}
+.dot-menu canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dot-menu nav {
+  position: relative;
+  padding: 72px 22px 0;
+  outline: none;
+}
+.dm-foot {
+  position: absolute;
+  right: 22px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.dm-foot > span {
+  font-size: 11px;
+}
+.dm-foot > button {
+  min-height: 44px;
+  color: var(--text);
+  font-size: 14px;
+}
+.dot-menu li > a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: var(--row);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+.dot-menu em,
+.dm-sketch,
+.dm-foot {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.dot-menu em {
+  width: 20px;
+  color: var(--muted);
+  font:
+    12px var(--font-geist-mono),
+    monospace;
+}
+.dm-name {
+  position: relative;
+  margin-right: auto;
+  overflow: hidden;
+  font-size: calc(var(--row) * 0.5);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.dm-name > span {
+  display: block;
+  transform: translateY(112%) rotate(6deg);
+  transform-origin: 0 100%;
+  transition: transform 0.25s ease-in;
+}
+.dot-menu[data-open] .dm-name > span {
+  transform: none;
   transition:
-    background-color 150ms ease,
-    color 150ms ease,
-    translate 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 0.75s cubic-bezier(0.16, 1, 0.3, 1) calc(170ms + var(--i) * 55ms),
+    color 0.15s;
 }
-.mobile-menu a:is(:hover, :active, :focus-visible) {
-  translate: 4px 0;
+.dot-menu a[aria-current="page"] .dm-name::after {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  left: 0;
+  height: 2px;
+  background: var(--accent);
+  content: "";
+  transform: scaleX(0);
+  transform-origin: 0 50%;
 }
-.menu-icon {
-  display: grid;
-  animation: menu-icon-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+/* no canvas (below): nothing arrives late */
+.dot-menu[data-plain] a .dm-name::after,
+.dot-menu[data-plain] :is(.dm-name > span, em, .dm-sketch, .dm-sketch i, .dm-foot) {
+  animation: none !important;
+  transition: none !important;
 }
-@keyframes menu-icon-in {
+.dot-menu[data-open] a[aria-current="page"] .dm-name::after {
+  transform: none;
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) calc(600ms + var(--i) * 55ms);
+}
+.dot-menu a:is([data-hit], :focus-visible) :is(.dm-name > span, em),
+.dot-menu a[aria-current="page"] em {
+  color: var(--accent-strong);
+}
+.dm-sketch {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 42px;
+}
+.dm-sketch i {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--line-strong);
+  opacity: 0.6;
+}
+.dm-sketch i[data-lit] {
+  background: var(--accent);
+  opacity: 0.85;
+}
+.dot-menu[data-open] .dm-sketch i {
+  animation: dm-block 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(180ms + var(--i) * 60ms + var(--k) * 50ms);
+}
+.dot-menu a[data-hit] .dm-sketch i {
+  animation-name: dm-block-again;
+  animation-delay: calc(var(--k) * 40ms);
+}
+@keyframes dm-block {
   from {
     opacity: 0;
-    rotate: -90deg;
-    scale: 0.6;
+    transform: scale(0.2);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .mobile-menu {
-    transition: opacity 120ms ease;
+@keyframes dm-block-again {
+  from {
+    transform: scale(0.2);
   }
-  .mobile-menu:not([data-open]) {
-    scale: 1;
-    translate: 0 0;
+}
+.dot-menu[data-open] :is(em, .dm-sketch),
+.dot-menu[data-open] .dm-foot {
+  opacity: 1;
+  transition:
+    opacity 0.5s calc(330ms + var(--i) * 55ms),
+    color 0.15s;
+}
+/* a short, wide phone: two columns */
+@media (orientation: landscape) and (max-height: 480px) {
+  .dot-menu {
+    --row: clamp(40px, calc((100dvh - 130px) / 3), 84px);
   }
-  .mobile-menu[data-open] li,
-  .menu-icon {
-    animation: none;
+  .dot-menu ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 40px;
   }
-  .mobile-menu a:is(:hover, :active, :focus-visible) {
-    translate: 0 0;
-  }
+}
+/* no canvas: reduced motion, or a phone too slow for the dots */
+.dot-menu[data-plain] {
+  background: var(--surface);
+  opacity: 0;
+  transition:
+    opacity 0.18s ease,
+    visibility 0s 0.18s !important;
+}
+.dot-menu[data-plain][data-open] {
+  opacity: 1;
+  transition: opacity 0.18s ease !important;
+}
+.dot-menu[data-plain] canvas {
+  display: none;
 }

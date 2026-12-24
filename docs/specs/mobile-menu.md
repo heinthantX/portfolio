@@ -1,33 +1,37 @@
-# Site header and mobile menu
+---
+feature: mobile-menu
+status: verified 2026-12-24
+touches: src/components/site/mobile-menu.tsx, src/components/site/dot-wave.ts, src/components/site/page-transition.tsx, src/app/globals.css, e2e/menu.spec.ts
+parts: none
+updated: 2026-12-24
+---
+# Site header and phone menu
 
-## Architecture
-- `src/components/site/site-header.tsx` renders the header. `<MobileMenu />` sits after `ThemeToggle`, so the hamburger is the far-right control below `md`.
-- `src/components/site/main-nav.tsx` holds the nav links and exports `MobileMenu`. The desktop nav (`md` and up) is unchanged.
-- Off-home, the mobile-only House icon Home link in `MainNav` stays in the header, and Home is also a text link inside the mobile panel. E2E targets the icon by its aria-label, since the closed (inert) panel's Home link is still in the tree.
-- `src/app/globals.css` holds the `.mobile-menu` transition rules at the end of the file.
-- The panel is `<nav aria-label="Main" id="mobile-menu">`. The hamburger toggles it with `aria-expanded` and `aria-controls="mobile-menu"`.
-- Icons come from lucide: `Menu` when closed, `X` when open.
+Below `md` a hamburger at the far right of the header opens a full-screen menu made of dots. Decision: `docs/design/DECISIONS.md` D28. The desktop nav is in `nav-hover-preview.md`.
 
-## Core Flows
-1. Below `md`, the user taps the hamburger. The panel drops from the top-right corner (`origin-top-right`) with scale, translate and opacity.
-2. Off the home route, a Home link leads the list. The current page's link is highlighted.
-3. The panel closes on:
-   - a route change,
-   - any link click,
-   - `Esc`,
-   - a `pointerdown` outside the header and panel.
-4. A closed panel is `inert`, so its links are not focusable or reachable by screen readers.
-5. At `md` and up, the panel and the hamburger are hidden and the desktop nav shows.
+## Rows
+| Input | Result |
+|---|---|
+| Tap the hamburger | Dots grow out of it until they cover the page, then the page names rise one by one |
+| Finger on the menu | Dots near it light up and move away, and the name under it turns amber |
+| Tap a page name | The menu stays until the new page is there, then the dots shrink into that name |
+| Tap the current page's name | The menu closes |
+| Tap Search | The menu closes and the command menu opens |
+| `Esc` or the button | The menu closes into the hamburger; `Esc` puts the focus back on it |
+| Window grows to `md` while open | The menu closes and the page is free again |
+| Reduced motion | A short fade, no dots |
 
-## Edge Cases
-- Reduced motion (`prefers-reduced-motion: reduce`): the panel fades in and out by opacity only. No scale or translate.
-- Route change while open: close immediately. Do not keep the stale panel over the new page.
-- Resizing from below `md` to `md` and up while open: the panel is hidden by CSS. Its open state is reset on the next close or route change so it does not reopen unexpectedly.
-- Focus: opening moves focus into the panel. Closing with `Esc` returns focus to the hamburger.
+## Rules
+- The menu lives inside the header, under the header's own controls, so the logo and the button stay on top.
+- `dot-wave.ts` draws on one 2D canvas and knows nothing about the page. `mobile-menu.tsx` owns the DOM.
+- While open: the page does not scroll, `#main` and the footer are `inert`, and `html[data-menu]` is set.
+- `html[data-menu]` turns the page slide (D19) off. Its snapshot would paint over the menu's dots.
+- The closed menu is `inert`. Off home, the House icon in the header stays, and Home leads the list.
+- Page numbers in the menu and in the page headers are the same: Work 01, Notes 02, Résumé 03, Uses 04, Contact 05.
 
-## Autonomous UX Polish
-- Reduced-motion fallback (opacity only).
-- `aria-expanded` and `aria-controls` on the hamburger, and `aria-label` on the nav.
-- Current-page highlight in the list (`aria-current="page"`).
-- Closed panel is `inert`, so keyboard users skip it.
-- E2E: the header test in `e2e/pages.spec.ts` opens the menu on a mobile viewport before it checks the links.
+## Limits
+- Opening slower than 24 ms a frame: the next time there are fewer dots, then only the fade. Closing is not measured, it shares its time with the new page.
+- Every row is at least 40 px high at 320×480. A short, wide phone gets two columns.
+
+## Risks
+- Not tried on a real phone (unverified).

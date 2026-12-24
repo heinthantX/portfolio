@@ -23,7 +23,7 @@
 | Hero engine | Raw WebGL and a queueing model, not a scripted three.js timeline. | architecture.md#hero-is-raw-webgl-and-a-model-not-r3f-and-a-timeline |
 | Skill tags | Show skill breadth in copy. Never highlight individual tags. Write MySQL, not MariaDB. | conventions.md#show-skill-breadth-in-copy-not-in-highlights |
 | E2E on prod server | Kill the port before rebuilding while `next start` runs. Rebuild before e2e after UI changes (`reuseExistingServer`). Otherwise stale chunks or markup load. | conventions.md#e2e-against-the-prod-server-kill-the-port-first |
-| Mobile menu | Below `md` the nav is a hamburger at far right with a top-right dropdown panel. Off-home: House icon in the header plus a Home text link in the panel. Closed panel is `inert`. | conventions.md#mobile-menu-is-a-header-dropdown-not-a-bottom-sheet |
+| Mobile menu | Below `md` a hamburger opens a full-screen dot menu. `html[data-menu]` turns the page slide off while it is open. Closed menu is `inert`. | conventions.md#mobile-menu-is-a-full-screen-dot-wave |
 | Nav current page underline | Current page rests as an underline window of the single nav string, not an arrow. | conventions.md#nav-current-page-rests-as-an-underline |
 | Nav hover outlines | Hover outlines come from the single nav string, never per-link boxes. | conventions.md#nav-hover-outlines-come-from-the-nav-string |
 | Nav string timing | Nav string and card timing come from `--string-ms`/`--string-ease` on `.main-nav`; never hard-code. | conventions.md#nav-string-timing-shares-css-custom-properties |

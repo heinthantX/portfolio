@@ -23,7 +23,7 @@ Rationale: `docs/design/DECISIONS.md` (D6 for the ambient canvas, D8 for vertica
 2. **Firing:** each neuron spikes spontaneously. A spike carries to its neighbours with the carry chance, then the neuron rests for its refractory period. A pulse takes its travel time to cross a link, and the overlay draws it.
 3. **Cursor (graph only):** pointer proximity raises the firing rate by up to +1.6/s. It does not change scroll.
 4. **Building site:** the frame rises from the ground behind a level line, the crane lowers one part after the other, the finished app runs for 10 s (bars move, a line of light climbs), then its dots lift off and the next app starts. Hover lights the dots near the cursor and builds up to 2.8 times faster. A click on an empty spot of the page knocks the app under it down, and it is built again.
-5. **Visibility:** the canvas pauses when the tab is hidden.
+5. **Visibility:** the canvas pauses when the tab is hidden and while the phone menu covers the page (`html[data-menu]`).
 
 ## Edge Cases
 - Reduced motion does not step the firing simulation or the building site. The page shows a static frame, and clicks do nothing to it.

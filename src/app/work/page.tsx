@@ -29,7 +29,7 @@ export default function WorkPage() {
     <Container className="pt-32 pb-24" data-paras>
       <div className="mb-12">
         <SectionHeading
-          index="02"
+          index="01"
           slug="work"
           title={<ScrollWords as="span" mode="load" text="Selected Projects & Systems" />}
           as="h1"

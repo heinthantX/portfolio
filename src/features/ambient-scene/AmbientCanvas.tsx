@@ -4,27 +4,11 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useThemeColors } from "@/lib/use-theme-colors";
+import { Builds } from "./Builds";
 import { nearestLinks } from "./firing";
 import { Synapses } from "./Synapses";
+import { CAMERA_Z, ease, pageRise, type Shared, useDisposable } from "./shared";
 import type { AmbientVariant } from "./variant";
-
-/** Mutable state shared with the scenes; nothing here triggers React renders. */
-interface Shared {
-  strong: THREE.Color;
-  accent: THREE.Color;
-  tStrong: THREE.Color;
-  tAccent: THREE.Color;
-  alpha: number;
-  tAlpha: number;
-  // pointer in -1..1 (raw + smoothed)
-  x: number;
-  y: number;
-  sx: number;
-  sy: number;
-  low: boolean;
-  moved: boolean;
-  still: boolean;
-}
 
 function rngFrom(seed: number) {
   let a = seed;
@@ -34,14 +18,6 @@ function rngFrom(seed: number) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-const ease = (dt: number, k: number) => 1 - Math.exp(-dt * k);
-
-function useDisposable<T extends { dispose(): void }>(make: () => T): T {
-  const [obj] = useState(make);
-  useEffect(() => () => obj.dispose(), [obj]);
-  return obj;
 }
 
 /** Cursor in scene units (z=0 plane) plus the viewport size. */
@@ -424,10 +400,12 @@ function Rig({ s, children }: { s: Shared; children: ReactNode }) {
 
   useEffect(() => {
     s.tStrong.copy(colors.lineStrong);
+    s.tSoft.copy(colors.muted);
     s.tAccent.copy(colors.accent);
     s.tAlpha = (mood === "light" ? 0.65 : 0.75) * (s.low ? 0.7 : 1);
     if (s.still) {
       s.strong.copy(s.tStrong);
+      s.soft.copy(s.tSoft);
       s.accent.copy(s.tAccent);
       s.alpha = s.tAlpha;
       invalidate();
@@ -437,6 +415,7 @@ function Rig({ s, children }: { s: Shared; children: ReactNode }) {
   useFrame((_, dt) => {
     const k = ease(Math.min(dt, 0.1), 5);
     s.strong.lerp(s.tStrong, k);
+    s.soft.lerp(s.tSoft, k);
     s.accent.lerp(s.tAccent, k);
     s.alpha += (s.tAlpha - s.alpha) * k;
     const g = group.current;
@@ -446,11 +425,13 @@ function Rig({ s, children }: { s: Shared; children: ReactNode }) {
     s.sy += (s.y - s.sy) * p;
     g.rotation.y = s.sx * 0.07;
     g.rotation.x = -s.sy * 0.05;
-    g.position.y = Math.min(window.scrollY, 4000) * 0.0015;
+    g.position.y = pageRise();
   });
 
   return <group ref={group}>{children}</group>;
 }
+
+const SCENES = { build: Builds, sheets: Sheets, field: Field, graph: Graph, packets: Packets };
 
 export default function AmbientCanvas({ variant }: { variant: AmbientVariant }) {
   const [hidden, setHidden] = useState(false);
@@ -459,8 +440,10 @@ export default function AmbientCanvas({ variant }: { variant: AmbientVariant }) 
     const low = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
     return {
       strong: new THREE.Color("#3A4350"),
+      soft: new THREE.Color("#8B95A3"),
       accent: new THREE.Color("#E8A33D"),
       tStrong: new THREE.Color("#3A4350"),
+      tSoft: new THREE.Color("#8B95A3"),
       tAccent: new THREE.Color("#E8A33D"),
       alpha: 0.75,
       tAlpha: 0.75,
@@ -489,13 +472,13 @@ export default function AmbientCanvas({ variant }: { variant: AmbientVariant }) 
     };
   }, [s]);
 
-  const Scene = { sheets: Sheets, field: Field, graph: Graph, packets: Packets }[variant];
+  const Scene = SCENES[variant];
 
   return (
     <Canvas
       frameloop={s.still ? "demand" : hidden ? "never" : "always"}
       dpr={[1, 1.5]}
-      camera={{ position: [0, 0, 10], fov: 45 }}
+      camera={{ position: [0, 0, CAMERA_Z], fov: 45 }}
       gl={{ antialias: false, alpha: true, powerPreference: "low-power" }}
     >
       <Rig s={s}>

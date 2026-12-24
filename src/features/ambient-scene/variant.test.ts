@@ -3,11 +3,11 @@ import { variantForPath } from "./variant";
 
 describe("variantForPath", () => {
   it("maps routes to variants", () => {
-    expect(variantForPath("/work")).toBe("sheets");
-    expect(variantForPath("/work/some-case")).toBe("sheets");
+    expect(variantForPath("/work")).toBe("build");
+    expect(variantForPath("/work/some-case")).toBe("build");
     expect(variantForPath("/notes/post")).toBe("field");
     expect(variantForPath("/resume")).toBe("graph");
-    expect(variantForPath("/uses")).toBe("graph");
+    expect(variantForPath("/uses")).toBe("sheets");
     expect(variantForPath("/contact")).toBe("packets");
   });
 

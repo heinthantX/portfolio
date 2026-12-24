@@ -412,6 +412,20 @@ html.has-cursor :is(input, textarea, select, [contenteditable]) {
     #000 100%
   );
 }
+/* The building site on the work pages stands in the empty right half of the page header.
+   The 404 page has its text in the middle, so it keeps the common mask. */
+@media (min-width: 1280px) {
+  body:not(:has(#stack-404-slot)) .ambient-mask[data-variant="build"] {
+    mask-image: linear-gradient(
+      90deg,
+      #000 0%,
+      rgb(0 0 0 / 0.22) calc(50% - 38rem),
+      rgb(0 0 0 / 0.22) calc(50% + 11rem),
+      rgb(0 0 0 / 0.85) calc(50% + 20rem),
+      #000 100%
+    );
+  }
+}
 @media (max-width: 767px) {
   .ambient-mask {
     mask-image: none;

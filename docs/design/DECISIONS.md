@@ -276,3 +276,15 @@ Owner: seven chapters felt "too boring and too small context", should show "cool
 - **Raw WebGL instead of React Three Fiber** for the hero: one canvas and no scene graph for particles that change every frame. The 404 page and the home stream stay on three.js.
 - **Removed:** the "What I do" section (the tabs say it better; the résumé keeps the list), its cover images, the hero guide, and the chapter pace settings.
 - **Supersedes** the chapter parts of D9 to D18, D23 and D24. D8 (no sideways motion) stays in force. D25's stream stays and now starts under the system.
+
+## D27: Work gets a building site, Uses gets the sheets (2026-12-24)
+
+Owner: Uses and Résumé had the same background. The Work sheets should move to Uses, and Work should get a new one with "apps", "dots" and "construction style".
+
+- **Building site on Work.** App screens made of dots (dashboard, editor, shop, board, feed, chat, wallet) are put together by tower cranes, run for a while, and make room for the next one. It says what the page is about: finished apps, and how they get built.
+- **One site stands in the open**, in the empty right half of the page header, because the common mask hides everything behind the text column. It fades on scroll before text reaches it.
+- **Hover and click both react,** as on the hero: hover builds faster, a click knocks the app down.
+- **Vertical only (D8):** loads go down, hooks and finished apps go up. The crane does not turn.
+- **Résumé keeps the firing graph.**
+
+The hero changed too: the web app sends requests like the phone, each with its own order button and its own outbox while offline.

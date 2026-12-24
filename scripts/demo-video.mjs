@@ -46,6 +46,14 @@ for (const [tab, action] of [
   await page.getByRole("button", { name: action }).click();
   await page.waitForTimeout(3000);
 }
+// the index is gone: look the slow query up in the log
+await page.getByRole("button", { name: "Open the log" }).click();
+const log = page.getByRole("dialog", { name: "Log" });
+await log.getByRole("button", { name: "Postgres", exact: true }).click();
+await page.waitForTimeout(2500);
+await log.locator('[data-part="rows"] button').last().click({ timeout: 15000 });
+await page.waitForTimeout(3000);
+await page.keyboard.press("Escape");
 await page.mouse.move(900, 400);
 await glide(1400);
 await page.waitForTimeout(800);

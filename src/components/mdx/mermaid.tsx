@@ -16,12 +16,15 @@ function toRgb(color: string, fallback: string): string {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+/** the smallest size a diagram may shrink to: 13px text stays about 10px */
+const MIN_SCALE = 0.78;
+
 interface MermaidProps {
   chart: string;
 }
 
 export function Mermaid({ chart }: MermaidProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLElement>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [svg, setSvg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -139,23 +142,30 @@ export function Mermaid({ chart }: MermaidProps) {
     );
   }
 
+  const width = Number(svg?.match(/viewBox="\S+ \S+ (\S+)/)?.[1] ?? 0);
+
   return (
-    <div
+    <section
       ref={containerRef}
-      className="my-8 flex min-h-[140px] w-full items-center justify-center overflow-x-auto rounded-md border border-line bg-surface/60 p-6 transition-colors hover:border-line-strong"
+      aria-label="Diagram"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide diagram scrolls, also with the arrow keys
+      tabIndex={0}
+      className="my-8 flex min-h-[140px] w-full items-center overflow-x-auto rounded-md border border-line bg-surface/60 p-4 transition-colors hover:border-line-strong sm:p-6"
     >
       {svg ? (
         <div
-          className="flex w-full justify-center [&_svg]:h-auto [&_svg]:max-w-full"
+          className="mx-auto w-full shrink-0 [&_svg]:mx-auto [&_svg]:block [&_svg]:h-auto"
+          // on a phone the diagram scrolls sideways instead of shrinking until nobody can read it
+          style={{ minWidth: width * MIN_SCALE }}
           // biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid produces sanitized SVGs
           dangerouslySetInnerHTML={{ __html: svg }}
         />
       ) : (
-        <div className="flex items-center gap-2.5 font-mono text-xs text-muted-foreground animate-pulse">
+        <div className="mx-auto flex items-center gap-2.5 font-mono text-xs text-muted-foreground animate-pulse">
           <span className="size-2 rounded-full bg-signal" />
           <span>Rendering diagram…</span>
         </div>
       )}
-    </div>
+    </section>
   );
 }

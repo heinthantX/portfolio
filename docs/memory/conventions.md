@@ -55,3 +55,9 @@ Edit `src/app/globals.css` in place. `sed -i ''` replaces the file's inode, and 
 
 ## Command menu placeholder is a test contract
 The command menu input keeps the placeholder "Type a command or search...". The e2e tests rely on it, so change the copy only together with the tests. See `docs/specs/command-menu.md`.
+
+## Reduced motion sets transitions to 0s
+The `prefers-reduced-motion` rule in `globals.css` uses `transition-duration: 0s`, not `0.01ms`. With any running transition Mermaid measures its boxes at the old size and spreads the diagram over thousands of pixels. `e2e/diagram.spec.ts` checks it.
+
+## A build can keep old CSS
+When a CSS change is missing after `pnpm build`, delete `.next` and build again: the build cache kept the old `globals.css` once (2026-12-24).

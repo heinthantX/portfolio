@@ -26,6 +26,7 @@ Below `md` a hamburger at the far right of the header opens a full-screen menu m
 - `dot-wave.ts` draws on one 2D canvas and knows nothing about the page. `mobile-menu.tsx` owns the DOM.
 - While open: the page does not scroll, `#main` and the footer are `inert`, and `html[data-menu]` is set.
 - `html[data-menu]` turns the page slide (D19) off. Its snapshot would paint over the menu's dots.
+- A long status text wraps beside the Search button (`.dm-foot > span`), so the foot never grows into the last page name at 320×480, whatever font the phone has.
 - The closed menu is `inert`. Off home, the House icon in the header stays, and Home leads the list.
 - Page numbers in the menu and in the page headers are the same: Work 01, Notes 02, Résumé 03, Uses 04, Contact 05.
 

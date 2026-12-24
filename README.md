@@ -16,10 +16,9 @@ Demo: [`public/media/demo.mp4`](public/media/demo.mp4) (29 s walkthrough; regene
 
 ## Deploy
 
-Not deployed yet. Two easy options:
+Live at https://heinthantx.vercel.app. Vercel builds and deploys every push to `main`.
 
-- **Vercel**: import the repo, set the env vars below, done. No extra config needed.
-- **Docker on any host**: `docker build -t portfolio .` then `docker run -p 3000:3000 --env-file .env portfolio`. The image is a Next.js standalone build (~360 MB), runs as a non-root user and has a healthcheck. Put it behind a reverse proxy that sets `X-Real-IP` so the contact rate limit sees the visitor IP.
+To host it somewhere else, use Docker: `docker build -t portfolio .` then `docker run -p 3000:3000 --env-file .env portfolio`. The image is a Next.js standalone build (~360 MB), runs as a non-root user and has a healthcheck. Put it behind a reverse proxy that sets `X-Real-IP` so the contact rate limit sees the visitor IP.
 
 ## Environment
 

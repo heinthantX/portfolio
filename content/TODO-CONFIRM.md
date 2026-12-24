@@ -39,7 +39,7 @@ All six are `mock: true` drafts, hidden in production.
 ## Services
 
 - [ ] **Email delivery** for the contact form: Resend is wired in `src/features/contact/send.ts`. Add `RESEND_API_KEY`, `CONTACT_TO_EMAIL` and (after verifying your domain in Resend) `CONTACT_FROM_EMAIL` to the host's env. Without them, production shows visitors a mailto link instead.
-- [ ] **Site URL**: set `NEXT_PUBLIC_SITE_URL` when deploying (used by the sitemap, RSS, OG and JSON-LD).
-- [ ] **Hosting**: nothing has been deployed. Vercel or the Docker image both work (see README).
+- [x] **Site URL**: `NEXT_PUBLIC_SITE_URL` is set on Vercel, the live sitemap uses the right address.
+- [x] **Hosting**: live on Vercel, https://heinthantx.vercel.app. A push to `main` deploys.
 - [ ] **Burmese locale** (stretch): wanted or not?
 

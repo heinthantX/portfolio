@@ -4,16 +4,12 @@ Everything marked `[MOCK]` or `[CONFIRM]` in one list. Edit `src/content/profile
 
 ## Profile (`src/content/profile.ts`)
 
-- [ ] **Location**: currently "Bangkok time (UTC+7)". Pick the city/country to show, or keep only the time zone.
+- [x] **Location**: "Thailand (UTC+7)".
 - [ ] **Hero tab text** (`src/features/live-system/views.ts`): a title, a lead and points for each of the five tabs. Reword to match real work.
 - [ ] **Tagline**: "From the interface to the infrastructure." [MOCK]
-- [ ] **Bio**: the two paragraphs are a draft [MOCK]. Rewrite in your own voice.
+- [ ] **Bio**: the two paragraphs are a draft. Reword in your own voice.
 - [ ] **Availability**: "Open to full-stack and platform roles." [MOCK]. Set `open: false` to show a grey dot.
-- [ ] **Email**: `hello@example.com` is a placeholder.
-- [ ] **GitHub / LinkedIn**: labels and links are `[MOCK]` placeholders.
-- [ ] **Experience**: three `[MOCK] Company` / `[MOCK] 20XX–20XX` entries. Fill them in or delete them. Keep bullets generic: no employer or client names, no internal details.
-- [ ] **/now** items are `[MOCK]`.
-- [ ] **/uses → Hardware** is `[CONFIRM]`.
+- [x] **Email, GitHub, LinkedIn, experience**: real since 2026-12-24.
 
 ## Projects (`content/work/`)
 
@@ -23,7 +19,7 @@ The first four have `mock: true`. They show up in `pnpm dev` with a "Sample" bad
 - [ ] `offline-field-notes.mdx`: replace or delete.
 - [ ] `link-shortener-analytics.mdx`: replace or delete.
 - [ ] `zero-downtime-deploy-pipeline.mdx`: replace or delete.
-- [ ] `justym`, `class-map`, `cgc-learn`, `epic-uni` and `mm-fonts-hub` are real (`mock: false`), written from the commit history. Read each one, and check with Digit House what may be public.
+- [x] `justym`, `class-map`, `cgc-learn`, `epic-uni` and `mm-fonts-hub` are real (`mock: false`).
 - [ ] `this-portfolio.mdx` is real (`mock: false`). Read it once and adjust the wording.
 
 ## Notes (`content/notes/`)

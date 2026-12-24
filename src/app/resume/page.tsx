@@ -1,5 +1,6 @@
 import { ArrowDownToLine } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Container } from "@/components/site/primitives";
 import { profile } from "@/content/profile";
 import "./print.css";
@@ -11,9 +12,9 @@ export const metadata: Metadata = {
 
 export function ResumePage() {
   return (
-    <div className="pt-32 pb-24" data-paras>
+    <div className="pt-32 pb-24 print:py-0" data-paras>
       <Container>
-        <div className="mx-auto max-w-[760px] space-y-10">
+        <div className="mx-auto max-w-[760px] space-y-10 print:max-w-none print:space-y-4">
           <div className="no-print flex items-center justify-between border-b border-line pb-6">
             <p className="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
               03 / résumé
@@ -73,7 +74,7 @@ export function ResumePage() {
             </div>
           </header>
 
-          <section className="resume-entry space-y-3 border-t border-line pt-6 print-accent-rule">
+          <section className="resume-entry space-y-3 border-t border-line pt-6 print:pt-3 print-accent-rule">
             <h2 className="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
               Summary
             </h2>
@@ -84,7 +85,7 @@ export function ResumePage() {
             </div>
           </section>
 
-          <section className="space-y-6 border-t border-line pt-6 print-accent-rule">
+          <section className="space-y-6 border-t border-line pt-6 print:pt-3 print-accent-rule">
             <h2 className="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
               Experience
             </h2>
@@ -111,12 +112,35 @@ export function ResumePage() {
                       </li>
                     ))}
                   </ul>
+                  <ul className="space-y-2 pt-2 text-xs text-muted-foreground sm:text-sm print:space-y-1.5">
+                    {item.projects.map((project) => (
+                      <li key={project.name} className="resume-entry">
+                        <div className="flex items-baseline justify-between gap-4">
+                          {project.slug ? (
+                            <Link
+                              href={`/work/${project.slug}`}
+                              className="link-underline font-medium text-text hover:text-signal"
+                            >
+                              {project.name}
+                            </Link>
+                          ) : (
+                            <span className="font-medium text-text">{project.name}</span>
+                          )}
+                          <span className="shrink-0 font-mono text-xs">{project.years}</span>
+                        </div>
+                        <p className="leading-relaxed">
+                          {project.text} {project.result}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
                 </article>
               ))}
             </div>
           </section>
 
-          <section className="resume-entry space-y-4 border-t border-line pt-6 print-accent-rule">
+          {/* Not on paper: the stack below names the same tools, and the PDF stays on one page. */}
+          <section className="no-print resume-entry space-y-4 border-t border-line pt-6">
             <h2 className="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
               Capabilities
             </h2>
@@ -136,9 +160,9 @@ export function ResumePage() {
             </div>
           </section>
 
-          <section className="resume-entry space-y-3 border-t border-line pt-6 print-accent-rule">
+          <section className="resume-entry space-y-3 border-t border-line pt-6 print:pt-3 print-accent-rule">
             <h2 className="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
-              Stack Layers
+              Stack
             </h2>
             <div className="space-y-2">
               {profile.stackLayers.map((layer) => (

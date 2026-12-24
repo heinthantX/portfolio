@@ -36,6 +36,19 @@ export const profileSchema = z.object({
       company: z.string(),
       years: z.string(),
       bullets: z.array(z.string()),
+      /** What the job was made of. A `slug` links to the case study of that name. */
+      projects: z
+        .array(
+          z.object({
+            name: z.string(),
+            slug: z.string().optional(),
+            years: z.string(),
+            text: z.string(),
+            /** one result, shown on the résumé only */
+            result: z.string().optional(),
+          }),
+        )
+        .default([]),
     }),
   ),
   stackLayers: z.array(
@@ -62,10 +75,6 @@ export const profileSchema = z.object({
       ),
     }),
   ),
-  now: z.object({
-    updated: z.string(),
-    items: z.array(z.string()),
-  }),
 });
 
 export type Profile = z.infer<typeof profileSchema>;

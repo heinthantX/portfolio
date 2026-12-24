@@ -6,23 +6,23 @@ export const profile = profileSchema.parse({
   tagline: "From the interface to the infrastructure.",
   bio: [
     "Full-stack engineer who likes the hard parts: data models that stay correct, permissions that stay tight, apps that keep working offline, and services that stay fast under load.",
-    "I ship end to end, from Postgres and APIs to React and React Native, to the containers, clusters and CI pipelines they run on.",
+    "Since 2020 I have built products at Digit House, mostly the backend: travel booking, school management, wellbeing and exam practice. I also build web screens, and I run the containers, clusters and pipelines behind them.",
   ],
   pullQuote: "From the interface to the infrastructure: I build and ship every layer.",
-  location: "Bangkok time (UTC+7)",
+  location: "Thailand (UTC+7)",
   availability: {
     label: "Open to full-stack and platform roles.",
     open: true,
   },
   contact: {
-    email: "hello@example.com",
+    email: "heinthantx@gmail.com",
     github: {
-      label: "[MOCK] github.com/handle",
-      href: "https://github.com/",
+      label: "github.com/heinthantX",
+      href: "https://github.com/heinthantX",
     },
     linkedin: {
-      label: "[MOCK] linkedin.com/in/handle",
-      href: "https://linkedin.com/",
+      label: "linkedin.com/in/hein-thantx",
+      href: "https://www.linkedin.com/in/hein-thantx/",
     },
   },
   capabilities: [
@@ -59,7 +59,7 @@ export const profile = profileSchema.parse({
     {
       id: "devops",
       title: "DevOps & cloud",
-      stack: ["Docker", "Kubernetes", "Azure", "DigitalOcean", "IaC", "GitHub Actions"],
+      stack: ["Docker", "Kubernetes", "AWS", "Azure", "DigitalOcean", "IaC", "GitHub Actions"],
       pitch: "Shipping and running services reliably",
     },
     {
@@ -71,33 +71,55 @@ export const profile = profileSchema.parse({
   ],
   experience: [
     {
-      role: "Full-Stack Engineer",
-      company: "[MOCK] Company",
-      years: "[MOCK] 2024–Present",
+      role: "Senior Software Engineer",
+      company: "Digit House · full-time, remote",
+      years: "Sep 2020 – now",
       bullets: [
-        "Built typed, well-tested APIs with clear contracts using NestJS and Go.",
-        "Delivered fast, accessible interfaces that feel finished in React and Next.js.",
-        "Engineered schemas and migrations in Postgres that are safe to evolve under continuous deployment.",
+        "Build and run NestJS backends for travel, education, wellbeing and exam products, from the data model to production.",
+        "Build web screens too, in React and Next.js, for the JustYM shop and the CGC Learn admin app.",
+        "Look after the platform: Docker, Kubernetes and CI pipelines on AWS, Azure and DigitalOcean.",
       ],
-    },
-    {
-      role: "Full-Stack Engineer",
-      company: "[MOCK] Company",
-      years: "[MOCK] 2022–2024",
-      bullets: [
-        "Developed mobile applications using React Native designed to keep working without a network.",
-        "Implemented permission models and role-based access controls that are hard to get wrong.",
-        "Configured containerized deployments and automated GitHub Actions pipelines for reliable shipping.",
-      ],
-    },
-    {
-      role: "Platform & DevOps Engineer",
-      company: "[MOCK] Company",
-      years: "[MOCK] 2020–2022",
-      bullets: [
-        "Managed Docker and Kubernetes workloads with infrastructure as code across cloud environments.",
-        "Established observability pipelines with Prometheus and structured logging to find real system limits.",
-        "Conducted load testing with k6 and Locust to stress-test APIs and optimize caching strategies.",
+      projects: [
+        {
+          name: "Class Map",
+          slug: "class-map",
+          years: "May 2026 – now",
+          text: "Backend of a school management system: offline sync for teachers, access rules, messaging, and the platform it runs on.",
+          result: "Attendance list: a test query went from 309 ms to 27 ms.",
+        },
+        {
+          name: "MM Fonts Hub",
+          slug: "mm-fonts-hub",
+          years: "Jul – Oct 2025",
+          text: "Backend of a font marketplace: card and bank payments, designer payouts and guest accounts.",
+        },
+        {
+          name: "CGC Learn",
+          slug: "cgc-learn",
+          years: "Aug 2024 – now",
+          text: "Backend of a wellbeing and career app with CV tools, job search and offline data. Also worked on the admin app and the learning site.",
+          result:
+            "Course pages: from 22 database queries to 5, and about 4 times faster in a local test.",
+        },
+        {
+          name: "JustYM",
+          slug: "justym",
+          years: "Apr 2024 – now",
+          text: "Booking backend for tickets and hotels, the payment service, and much of the web shop and the admin app.",
+          result: "Hotel search: the stored answer for a big city went from 60 MB to 15 MB.",
+        },
+        {
+          name: "Epic Uni",
+          slug: "epic-uni",
+          years: "Dec 2023 – now",
+          text: "Backend of an English exam practice platform: AI scoring, mock tests and paid plans.",
+          result: "Learners go on to the next task while the last one is being scored.",
+        },
+        {
+          name: "Earlier backends",
+          years: "Mar – Oct 2023",
+          text: "A booking prototype with real-time chat, and a service that turns comments on Facebook Live sales into orders.",
+        },
       ],
     },
   ],
@@ -120,7 +142,7 @@ export const profile = profileSchema.parse({
     {
       id: "infra",
       label: "INFRASTRUCTURE",
-      tech: ["Docker", "Kubernetes", "GitHub Actions", "Terraform", "Azure", "DigitalOcean"],
+      tech: ["Docker", "Kubernetes", "GitHub Actions", "Terraform", "AWS", "Azure", "DigitalOcean"],
     },
     {
       id: "tools",
@@ -183,25 +205,13 @@ export const profile = profileSchema.parse({
       ],
     },
     {
-      group: "Hardware [CONFIRM]",
+      group: "Hardware",
       items: [
         {
-          name: "MacBook Pro [CONFIRM]",
-          note: "Apple Silicon development machine for local Docker and build pipelines.",
-        },
-        {
-          name: "External 4K Display [CONFIRM]",
-          note: "High-resolution monitor for split-pane code and terminal workflows.",
+          name: "MacBook Air, M1, 8 GB",
+          note: "A small machine for full-stack work, so heavy jobs run one at a time.",
         },
       ],
     },
   ],
-  now: {
-    updated: "2026-10",
-    items: [
-      "[MOCK] Building an offline-first field synchronization architecture with local storage SQLite.",
-      "[MOCK] Investigating zero-downtime database migration patterns for high-throughput Postgres tables.",
-      "[MOCK] Experimenting with WebGPU compute shaders and declarative 3D interfaces in React Three Fiber.",
-    ],
-  },
 });

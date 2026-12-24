@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Container, Eyebrow, SampleBadge, StatusDot } from "@/components/site/primitives";
+import { Container, Eyebrow, StatusDot } from "@/components/site/primitives";
 import { ScrollWords } from "@/components/site/scroll-words";
 import { profile } from "@/content/profile";
 import { ContactForm } from "@/features/contact/contact-form";
@@ -10,9 +10,6 @@ export const metadata: Metadata = {
 };
 
 export default function ContactPage() {
-  const isGithubMock = profile.contact.github.label.includes("[MOCK]");
-  const isLinkedinMock = profile.contact.linkedin.label.includes("[MOCK]");
-
   return (
     <section className="pt-32 pb-24" data-paras>
       <Container>
@@ -40,12 +37,9 @@ export default function ContactPage() {
               </div>
 
               <div>
-                <div className="flex items-center gap-2">
-                  <p className="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
-                    GitHub
-                  </p>
-                  <SampleBadge mock={isGithubMock} />
-                </div>
+                <p className="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
+                  GitHub
+                </p>
                 <a
                   href={profile.contact.github.href}
                   target="_blank"
@@ -57,12 +51,9 @@ export default function ContactPage() {
               </div>
 
               <div>
-                <div className="flex items-center gap-2">
-                  <p className="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
-                    LinkedIn
-                  </p>
-                  <SampleBadge mock={isLinkedinMock} />
-                </div>
+                <p className="font-mono text-xs tracking-[0.12em] text-muted-foreground uppercase">
+                  LinkedIn
+                </p>
                 <a
                   href={profile.contact.linkedin.href}
                   target="_blank"

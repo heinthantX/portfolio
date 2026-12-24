@@ -6,7 +6,7 @@ All personal text lives in `src/content/profile.ts`, the text of the hero's five
 
 Edit `src/content/profile.ts`. It is checked by a zod schema (`profile.schema.ts`) when the site builds, so a missing field fails the build with a clear message.
 
-It feeds the hero's first screen, about, experience, stack, the footer, the résumé, `/uses`, `/now`, metadata, OG images, JSON-LD and RSS.
+It feeds the hero's first screen, about, experience, stack, the footer, the résumé, `/uses`, metadata, OG images, JSON-LD and RSS.
 
 ## Add a project
 
@@ -37,7 +37,7 @@ node scripts/optimize-media.mjs   # PNG -> AVIF in public/media
 
 ```bash
 pnpm build && pnpm start &   # serve the production build
-node scripts/resume-pdf.mjs  # writes public/resume.pdf
+RESUME_URL=http://localhost:3000/resume node scripts/resume-pdf.mjs  # writes public/resume.pdf, one page
 ```
 
 ## Regenerate the hero poster

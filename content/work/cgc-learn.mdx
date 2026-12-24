@@ -2,7 +2,7 @@
 title: "CGC Learn"
 slug: "cgc-learn"
 summary: "A mobile-first platform that helps young people with wellbeing, career skills and learning."
-outcome: "A wellbeing, career and learning platform for young people. I build the backend, and worked on the admin app and the learning site."
+outcome: "Daily mood checks, self-help exercises, career tools and courses in one app, made for young people in rural areas."
 date: "2026-12-19"
 cover: "/media/work-cgc-learn.avif"
 tags:
@@ -31,9 +31,17 @@ mock: false
 
 ## Problem
 
-Many young people have a phone but little support when they look for a job or feel low. CGC Learn puts a daily mood check, self-help exercises, career tools and courses into one app.
+Many young people have a phone but little support when they look for a job or feel low. CGC Learn puts a daily mood check, self-help exercises, career tools and courses into one app. It is for students, job seekers and people who want to change their career.
 
 It is a client project of Digit House, the company I work for.
+
+## What it does
+
+- **Wellbeing:** a daily mood check, an "emotional battery" that shows how the day went, highlights to look back on, and a corner with meditation, breathing and yoga.
+- **Career:** a roadmap in small steps, skill tests, goals with reminders, and a CV and cover letter builder.
+- **Jobs:** openings that fit the person, interview practice, and labour law in simple words.
+- **Learning site:** courses with modules, quizzes, progress and certificates, also with Burmese content.
+- **Admin app:** the team changes exercises, articles and courses, sends push messages and reads the statistics, all without a developer.
 
 ## Constraints
 
@@ -59,23 +67,15 @@ flowchart TD
 
 Courses have their own API, so a busy course day and the main app can grow separately.
 
-## What I built
-
-- **Main backend:** sign-in, mood check, journaling, meditation, CV and cover letter tools, interview practice, career roadmaps and jobs. I wrote almost all of it.
-- **Offline sync:** each table lists the fields a phone may write. Everything else is ignored.
-- **Learning backend:** a part of the course API, with course content, faster module loading and certificates.
-- **Admin app:** pages for mood boosters, meditation, yoga, journaling and push notifications, the analytics dashboards, and sign-in with a second factor.
-- **Learning site:** course pages with readable links, rich text and Burmese content.
-
-The mobile app and most of the main website were built by my teammates.
+## How it works
 
 ### A module page with 22 queries
 
-Opening one module asked the database 22 times, and the page did that seven times at once. I now read the learner's progress once per request, load only what the page asked for, and let the database join the module in one step.
+Opening one module asked the database 22 times, and the page did that seven times at once. Now the learner's progress is read once per request, only what the page asked for is loaded, and the database joins the module in one step.
 
 ### Offline changes that fit
 
-A phone can save the same answer twice, or send something the server does not accept. Repeated answers update the first one, and a bad change is skipped, so it does not hold up the changes behind it.
+For each table the server has a list of the fields a phone may write, and it ignores everything else. A phone can also save the same answer twice, or send something the server does not accept. Repeated answers update the first one, and a bad change is skipped, so it does not hold up the changes behind it.
 
 ## Results
 

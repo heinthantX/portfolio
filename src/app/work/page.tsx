@@ -8,7 +8,7 @@ import { WorkFilter } from "./work-filter";
 export const metadata: Metadata = {
   title: "Work",
   description:
-    "Products I build at Digit House: travel booking, education, wellbeing, exam practice and a font marketplace.",
+    "Products from Digit House: travel booking, education, wellbeing, exam practice and a font marketplace.",
 };
 
 function WorkFilterFallback() {
@@ -35,8 +35,8 @@ export default function WorkPage() {
           as="h1"
         />
         <p className="mt-4 max-w-[68ch] text-muted-foreground leading-relaxed">
-          Products I build at Digit House, mostly the backend and sometimes the screens too: what
-          each one does, which part is mine, and the problems that were hard to solve.
+          Products from Digit House, the company I work for: what each one does, how it works, and
+          the problems that were hard to solve.
         </p>
       </div>
 

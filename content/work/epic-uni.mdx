@@ -2,7 +2,7 @@
 title: "Epic Uni"
 slug: "epic-uni"
 summary: "A practice platform for the PTE English exam, with AI scoring, mock tests and daily challenges."
-outcome: "A practice platform for the PTE English exam. I built the backend, from AI scoring to mock tests, daily challenges and subscriptions."
+outcome: "Guided practice for all four skills of the PTE English exam, with AI scores, full mock tests, daily challenges and leaderboards."
 date: "2026-12-10"
 cover: "/media/work-epic-uni.avif"
 tags:
@@ -30,7 +30,16 @@ mock: false
 
 People who prepare for the PTE exam need a lot of practice, and they need to know their score right after each answer. A teacher cannot listen to every recording. Epic Uni scores speaking and writing by software and shows where to improve.
 
-It is a product of Digit House, the company I work for.
+It is a product of Digit House, the company I work for. It runs on the web and as a mobile app.
+
+## What it does
+
+- **Guided practice:** speaking, writing, reading and listening, each as a path of tasks like the ones in the real exam.
+- **AI scores:** spoken and written answers get a score and a report that shows what to improve.
+- **Mock tests:** a full test under exam conditions, with one result at the end.
+- **Progress:** a dashboard with practice hours, finished tests and the skills that need more work.
+- **Motivation:** points, streaks, daily and weekly challenges, and leaderboards.
+- **Membership:** sign-in with Google or Apple, paid plans, coupons, and extra practice for inviting friends.
 
 ## Constraints
 
@@ -54,21 +63,11 @@ flowchart TD
     API --> Stripe[Stripe subscriptions]
 ```
 
-## What I built
-
-I wrote the whole backend:
-
-- **Practice:** the task catalogue for speaking, writing, reading and listening, and saved answers.
-- **Scoring:** speech to text and scores for spoken and written answers.
-- **Mock tests:** full tests with one result at the end.
-- **Motivation:** points, streaks, daily and weekly challenges, and leaderboards.
-- **Accounts:** sign-in with Google and Apple, and subscriptions with Stripe.
-
-The web and mobile apps were built by my teammates.
+## How it works
 
 ### Start before the learner asks
 
-Turning speech into text is the slow part. It now starts when the recording is sent, not when the learner opens the score. If they ask too early, the answer is marked as in progress, and the score follows by itself.
+Turning speech into text is the slow part. It starts when the recording is sent, not when the learner opens the score. If they ask too early, the answer is marked as in progress, and the score follows by itself.
 
 ### One result for a whole mock test
 

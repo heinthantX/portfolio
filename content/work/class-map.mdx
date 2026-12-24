@@ -2,7 +2,7 @@
 title: "Class Map"
 slug: "class-map"
 summary: "An education management system for schools and learning centres in Myanmar, with a mobile app that works offline."
-outcome: "An education management system for schools in Myanmar. I build the backend: offline sync, access rules, messaging and the platform it runs on."
+outcome: "One system for schools, teachers, daily attendance, development plans and surveys in Myanmar. Teachers can keep working without a network."
 date: "2026-12-23"
 cover: "/media/work-class-map.avif"
 tags:
@@ -33,6 +33,15 @@ Schools and learning centres need one place for classes, teachers, daily attenda
 
 Class Map is a client project of Digit House, the company I work for.
 
+## What it does
+
+- **Schools and classes:** each school has a profile with its classes, buildings, calendar and daily logs. Closing a year and starting the next one is a guided flow.
+- **Teachers:** they register, a person checks them, and they get access to their own school only.
+- **Attendance:** taken every day on the phone, also offline. The education teams see it by school, class, grade and date.
+- **Development plans:** goals, targets and a budget for each school, from the request to the approval.
+- **Surveys:** for schools, teachers and students, in English and Myanmar.
+- **Talking to each other:** forum groups, chat, and push messages that can be scheduled for a chosen audience.
+
 ## Constraints
 
 > **Constraint:** A teacher who takes attendance without a network must never lose it, even when the phone comes back hours later and somebody else has changed the same class.
@@ -56,16 +65,7 @@ flowchart TD
 
 The phone reads and writes its own local database. PowerSync brings new data down to it, and every change goes up through the API, where the normal access rules apply.
 
-## What I built
-
-I wrote nearly the whole backend:
-
-- **Schools and people:** registration and review of schools and teachers, sign-in and access rules.
-- **Daily work:** classes, attendance, development plans and surveys.
-- **Communication:** forum, chat, and push notifications that can be scheduled.
-- **Running it:** Kubernetes, the CI pipeline and monitoring.
-
-On the web side I worked on sign-in, live updates and deployment. The screens and the mobile app were built by my teammates.
+## How it works
 
 ### Two people edit the same class
 
@@ -73,7 +73,7 @@ The server locks the row and compares the time of the edit, not the time it arri
 
 ### One bad change must not block the rest
 
-A phone sends its changes in order, so one refused change could block all the others behind it. The server now saves a refused change for a later check and lets the rest through. If the server itself has a problem, the phone keeps the change and tries again.
+A phone sends its changes in order, so one refused change could block all the others behind it. The server saves a refused change for a later check and lets the rest through. If the server itself has a problem, the phone keeps the change and tries again.
 
 ### Scheduled messages, sent once
 
@@ -81,7 +81,7 @@ When a scheduled push is due, a job claims it first and then sends it to each gr
 
 ## Results
 
-> **Result:** The attendance list loaded the related data of every matching row to show only six of them. Now it picks the six rows first. In a test with a smaller version of the query, the time went from 309 ms to 27 ms.
+> **Result:** The attendance list used to load the related data of every matching row to show only six of them. Now it picks the six rows first. In a test with a smaller version of the query, the time went from 309 ms to 27 ms.
 
 ## Stack
 

@@ -10,10 +10,10 @@ It feeds the hero's first screen, about, experience, stack, the footer, the rés
 
 ## Add a project
 
-1. Copy `content/work/realtime-order-tracker.mdx` (it uses every frontmatter field) to `content/work/<slug>.mdx`.
+1. Copy `content/work/justym.mdx` (it uses every frontmatter field) to `content/work/<slug>.mdx`.
 2. Set `slug` to the file name, then fill in `title`, `summary` (max 200 chars), `outcome`, `date`, `tags` (`front-end`, `back-end`, `devops`, `mobile`), `stack`, `role`, `timeline`, `links`, `featured` and `order`.
 3. Set `mock: false` for a real project. `mock: true` items show only in `pnpm dev`, with a "Sample" badge.
-4. Keep the body headings: Problem, Constraints, Architecture, What I built, Results, Stack. A fenced `mermaid` block becomes the architecture diagram. `> **Constraint:** …` and `> **Result:** …` become callouts.
+4. Keep the body headings: Problem, What it does, Constraints, Architecture, How it works, Results, Stack. Write about the product, not about who built which part; your part is in the experience section and the résumé. A fenced `mermaid` block becomes the architecture diagram. `> **Constraint:** …` and `> **Result:** …` become callouts.
 
 ## Add a note
 

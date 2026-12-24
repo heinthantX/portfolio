@@ -1,8 +1,8 @@
 ---
 title: "This Portfolio"
 slug: "this-portfolio"
-summary: "Personal engineering platform built with Next.js 16, React Three Fiber, typed Velite content, and strict verification gates."
-outcome: "Engineered a production-ready portfolio verified through Biome, Vitest, Playwright, and Docker standalone builds."
+summary: "This website: a live system you can click, break and repair, with real projects and notes behind it."
+outcome: "A name made of particles that turns into a running system. Visitors can click it, break it and repair it, on a computer or a phone."
 date: "2026-10-15"
 cover: "/media/work-this-portfolio.avif"
 tags:
@@ -10,6 +10,7 @@ tags:
   - "devops"
 stack:
   - "Next.js 16"
+  - "WebGL"
   - "React Three Fiber"
   - "Velite"
   - "Tailwind CSS v4"
@@ -27,67 +28,59 @@ mock: false
 
 ## Problem
 
-Developer portfolios often lean into extremes: either minimal static pages failing to demonstrate full-stack skills, or over-animated showcases sacrificing accessibility. As a full-stack and DevOps engineer, my goal was building a personal platform demonstrating engineering taste and technical rigor.
+A portfolio usually tells people about systems. This one lets them touch one. The home page draws a small product with apps, an API, a cluster and a database, and it reacts like a real one when something breaks.
 
-The project needed interactive 3D graphics visualizing full-stack concepts without blocking the rendering path. Simultaneously, the repository had to embody production DevOps practices: strict type checking, test suites, reproducible containerization, and automated quality gates, all maintained through an AI-assisted development workflow.
+It still has to be a normal website: fast to open, easy to read, and usable on a phone, with a keyboard or with a screen reader.
+
+## What it does
+
+- **Live system:** the name on the home page turns into a running system. Visitors use the two apps, kill pods, spike the traffic or drop the database index, and watch the numbers follow.
+- **Request log:** every dot is a request with a path, a status and a duration. A click opens it, with its timing, body and response.
+- **Case studies and notes:** text files with diagrams, a table of contents and an RSS feed.
+- **Command menu:** `⌘K` opens a small terminal that finds pages and understands commands.
+- **Résumé:** a page and a one-page PDF, made from the same data.
 
 ## Constraints
 
-> **Constraint:** The 3D visualization must remain completely non-blocking to content readability, providing immediate fallbacks for reduced-motion preferences and environments lacking WebGL support.
+> **Constraint:** The text must be there at once. The drawing comes later, and a browser without WebGL gets a picture and the same words.
 
-The application required separation between visual presentation and data models, driving personal details and case study data through typed schemas.
-
-Development followed a multi-agent workflow where a planning agent scopes and reviews each change, implementation agents build spec-defined units in parallel, and human-verified gates ensure code integrity. No fabricated metrics or unverified performance claims could be presented; every system behavior had to be verifiable directly through static analysis and automated test runs.
+- Visitors who ask for less motion get instant answers and no tour.
+- The simulation must not invent results: its numbers come from a model, and the page says that it is one.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    ProfileData[Single Source Profile Data] --> VeliteEngine[Velite Schema Compiler]
-    MDXContent[MDX Case Studies and Notes] --> VeliteEngine
-    VeliteEngine --> TypeSafeData[Generated TypeScript Collections]
-    TypeSafeData --> NextApp[Next.js 16 App Router]
-    NextApp --> HeroScene[WebGL Live System]
-    NextApp --> ContentPages[Server and Client Rendered Views]
-    Workflow[Multi-Agent Workflow: Plan, Build, Review] --> QualityGates[Deterministic Verification Gates]
-    QualityGates --> BiomeCheck[Biome Lint and Format]
-    QualityGates --> TypeScriptCheck[TypeScript Strict Typecheck]
-    QualityGates --> VitestCheck[Vitest Unit Test Suite]
-    QualityGates --> PlaywrightCheck[Playwright E2E and Axe A11y]
-    QualityGates --> DockerBuild[Docker Multi-Stage Standalone Image]
+    Profile[Profile data] --> Checks[Schema checks at build time]
+    Files[Case studies and notes] --> Checks
+    Checks --> App[Next.js app]
+    App --> Pages[Pages rendered on the server]
+    App --> Hero[Live system]
+    Model[Queueing model] --> Hero
+    Hero --> Log[Request log]
+    App --> Tests[Lint, types, unit and browser tests]
 ```
 
-The architecture centers on Next.js 16 using React Server Components by default, reserving client components for interactive boundaries such as the 3D canvas and command palette. Content management relies on Velite, compiling MDX files into type-safe JavaScript data objects validated against Zod schemas at build time.
+Most pages are rendered on the server. Only the parts that react to the visitor run in the browser, like the live system and the command menu.
 
-The home hero is a small simulated product drawn with raw WebGL: a queueing model computes latency, failures and pod count from the load, and one engine draws it. Frame calculations stay out of React state, so the text and controls render only when a control changes. Quality assurance is codified into an automated verification harness where Biome, Vitest, Playwright, and Lighthouse CI enforce standards.
+## How it works
 
-## What I built
+### Numbers from a model
 
-I designed and constructed the portfolio application from initial scaffold to containerized artifact:
+A queueing model works out latency, failures and the number of pods from the traffic. Nothing is scripted, so two broken parts at once give a result that nobody wrote down before.
 
-- Live System Hero: Built a particle name that turns into a running system with a phone, a web app, an API, pods and a database. Visitors can kill pods, spike the traffic or drop the index and watch the numbers follow, and open any request from a live log. Includes a tour, keyboard control, one-stop scrolling on phones, and an image fallback for browsers without WebGL.
-- Type-Safe Content Pipeline: Configured Velite to govern projects and technical notes, creating strict schemas that validate frontmatter properties, tags, and metadata during build time.
-- Modern Code Quality Harness: Established a tooling pipeline using Biome for rapid formatting and linting across the codebase.
-- Automated Testing and Dockerization: Created unit tests with Vitest, end-to-end tests with Playwright including automated accessibility audits via axe-core, and configured multi-stage Docker builds with standalone Next.js output.
+### Thousands of particles without React
+
+One engine draws the system with plain WebGL. React only renders the text and the buttons, and only when one of them changes. If frames get slow, the engine draws every second particle.
+
+### Text that cannot break the site
+
+Profile, case studies and notes are checked against a schema when the site is built. A missing field stops the build, so it never reaches a visitor.
 
 ## Results
 
-> **Result:** The codebase satisfies every static verification gate, passing Biome linting, strict TypeScript type checking, Vitest unit suites, and Playwright accessibility audits without warnings.
-
-The implementation successfully demonstrates how advanced visual design and disciplined software engineering coexist:
-
-- Multi-agent development: Splitting planning, implementation, and review across specialized agents kept each change small and reviewable, with deterministic test gates guarding every merge.
-- Resilient visual fallbacks: The live system loads asynchronously without degrading content delivery, layout stability, or accessibility.
-- Standalone container delivery: The resulting Docker image runs reliably in standalone mode, packaged for deployment across containerized infrastructure.
-- Zero invented metrics: The platform reflects verified software engineering facts, avoiding artificial performance claims.
+> **Result:** Every push runs lint, type checks, unit tests, a production build and browser tests on a desktop and a phone size, with an accessibility check.
 
 ## Stack
 
-- Next.js 16: React framework utilizing the App Router and React Server Components.
-- WebGL and React Three Fiber: Raw WebGL for the hero, Three.js for the particle stream and page backgrounds.
-- Velite: Type-safe MDX content compilation pipeline with automated Zod schema validation.
-- Tailwind CSS v4: Modern styling engine using OKLCH CSS variables for seamless theme adaptation.
-- Biome: High-speed linter and formatter maintaining strict code quality across the repository.
-- Vitest: Fast unit testing framework validating utility logic, schema parsing, and component behavior.
-- Playwright: End-to-end testing suite verifying user interactions, responsive layouts, and accessibility.
-- Docker: Multi-stage container builds generating lightweight standalone production images.
+Next.js, TypeScript and Tailwind CSS. WebGL for the live system, React Three Fiber for the backgrounds of the other pages. Velite for the content. Biome, Vitest and Playwright for the checks, Docker for a container build.

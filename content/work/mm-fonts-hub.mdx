@@ -2,7 +2,7 @@
 title: "MM Fonts Hub"
 slug: "mm-fonts-hub"
 summary: "A marketplace where designers sell Myanmar fonts, and everybody can find, test and download them."
-outcome: "A marketplace for Myanmar fonts. I built a backend for it in 2025: fonts, purchases, designer payouts and guest accounts."
+outcome: "Designers upload and sell Myanmar fonts. Everybody else can find them, try them, and download or buy them."
 date: "2025-10-06"
 cover: "/media/work-mm-fonts-hub.avif"
 tags:
@@ -31,6 +31,15 @@ Good Myanmar fonts are hard to find, and designers have few places to sell them.
 
 It is a product of Digit House, the company I work for.
 
+## What it does
+
+- **Find a font:** search, collections, and free and paid fonts side by side. Each font has a page with its styles and examples.
+- **Try it first:** a visitor sees how a font looks before they pay for it.
+- **Buy it:** by card, or by bank transfer that an admin approves.
+- **Designer pages:** a profile with a bio, the fonts, and stories about how they were made.
+- **Promotion:** designers can put a font in a better spot for some time.
+- **Payouts:** each designer sees what they earned and what was already paid out.
+
 ## Constraints
 
 > **Constraint:** People must be able to try a paid font before they buy it, but the font file itself must stay private until they have paid.
@@ -50,14 +59,7 @@ flowchart TD
     API --> Mail[Email]
 ```
 
-## What I built
-
-- **Fonts and collections:** upload, styles, search and designer pages.
-- **Purchases:** cards through Stripe, and bank transfers that an admin approves.
-- **Payouts:** what each designer earned, and what was already paid out.
-- **Accounts:** guests, buyers, designers and admins, with their own rights.
-
-The website was built by my teammates.
+## How it works
 
 ### Try it, but do not take it
 
@@ -69,7 +71,7 @@ A guest can save favourites and has a history. When they sign up, all of it move
 
 ## Results
 
-> **Result:** One backend for the whole path of a font: upload, preview, purchase, download and the designer's payout.
+> **Result:** The whole path of a font is in one place: upload, preview, purchase, download and the designer's payout.
 
 ## Stack
 

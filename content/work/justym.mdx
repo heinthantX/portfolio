@@ -2,7 +2,7 @@
 title: "JustYM"
 slug: "justym"
 summary: "Travel booking for event tickets and hotel stays, with one cart, local payments and booking vouchers."
-outcome: "A travel platform for event tickets and hotels. I build the backend, the payment service, and much of the web shop and the admin app."
+outcome: "Event tickets and hotel stays in one cart, with local payments, digital vouchers and a referral program. It runs on the web and as a mobile app."
 date: "2026-12-24"
 cover: "/media/work-justym.avif"
 tags:
@@ -35,6 +35,16 @@ Travellers want to book an attraction ticket and a hotel room in one place, and 
 
 JustYM is a product of Digit House, the company I work for. It runs on the web and as a mobile app.
 
+## What it does
+
+- **Tickets:** attractions, shows and tours, with filters, reviews and packages. A traveller picks a date and the number of guests, and sold-out dates are marked.
+- **Hotels:** search by destination, dates, guests and rooms, with filters for price, stars and amenities.
+- **One cart:** several tickets and hotel stays in one order, with promo codes and a clear total before payment.
+- **Local payment:** cards and MMQR, the QR payment people in Myanmar use.
+- **Vouchers:** every booking is kept as a digital voucher, ready to show at the venue. After the trip the traveller can review it.
+- **Referrals:** travellers share links to tickets and earn a reward for each successful booking.
+- **Admin app:** a content editor with a review step and a change history, a page for bookings that need a person, and a tool that merges and reorders ticket PDFs.
+
 ## Constraints
 
 > **Constraint:** Once a customer has paid, there are only two good endings: they get what they bought, or they get their money back. Nothing may stay stuck in between.
@@ -59,29 +69,23 @@ flowchart TD
     API -- live status --> Web
 ```
 
-Payments are a separate service. It stores each message from a payment provider before it passes it on, so a message is not lost when another service is down.
+Payments are a separate service with a small SDK, so other products can use it too. It stores each message from a payment provider before it passes it on, so a message is not lost when another service is down.
 
-## What I built
-
-- **Booking backend:** ticket and hotel search, one cart, checkout, vouchers, reviews and referral rewards. I wrote almost all of this API.
-- **Payment service:** cards and MMQR, refunds, and a small SDK that our other products can use.
-- **Web shop:** hotel search, ticket details, checkout, and a booking list that updates live until the ticket is ready.
-- **Admin app:** a content editor with a review step and a change history, a page for bookings that need a person, and a tool to merge and reorder ticket PDFs.
-- **Running it:** containers, Kubernetes and the CI pipeline.
-
-The mobile app and other parts of the web apps were built by my teammates.
+## How it works
 
 ### Two browsers, one cart
 
-Two checkouts of the same cart could both create a booking. Now the first step is to claim the cart items, and only one checkout can win that claim. If a later step fails, the items go back into the cart.
+Two checkouts of the same cart could both create a booking. So the first step is to claim the cart items, and only one checkout can win that claim. If a later step fails, the items go back into the cart.
 
 ### Paid, but the ticket is not ready
 
 When a supplier cannot issue a paid ticket right away, the booking is held instead of failed. A person can then continue it or refund it. Both actions are safe to repeat: a second click returns the first result and never pays or refunds twice. A job looks for refunds that got stuck and settles them.
 
+The booking list on the website updates live until the ticket is ready.
+
 ### Hotel search in big cities
 
-A search in a big city returns a very large answer. I keep only the fields the page needs, and search in two passes: a quick one that shows most hotels early, and a full one that finishes in the background.
+A search in a big city returns a very large answer. Only the fields the page needs are kept, and the search runs in two passes: a quick one that shows most hotels early, and a full one that finishes in the background.
 
 ## Results
 

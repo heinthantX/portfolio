@@ -47,6 +47,8 @@ export interface Trip {
   end: number;
   refused: boolean;
   own: boolean;
+  /** the part of the screen the visitor pressed: it leaves from there and comes back to it */
+  home?: Vec;
   order: Order | null;
   /** what it asks and gets; null for a lookup straight in the database */
   req: Req | null;
@@ -60,6 +62,8 @@ export interface Route {
   reach: Reach;
   spin: number;
   rnd: () => number;
+  /** where on the screen it starts and ends; left out, the order button */
+  home?: Vec;
   /** a retry: carries on from here at this time instead of starting on its screen */
   from?: { at: Vec; t: number };
 }
@@ -67,8 +71,8 @@ export interface Route {
 type Planned = Pick<Trip, "path" | "events" | "reach" | "pod" | "turn" | "out" | "end" | "refused">;
 
 /** Works out the whole trip up front: where the request is when, and what happens on the way. */
-export function planTrip({ screen, deny, pod, reach, spin, rnd, from }: Route): Planned {
-  const home = SCREENS[screen];
+export function planTrip(route: Route): Planned {
+  const { screen, deny, pod, reach, spin, rnd, from, home = SCREENS[screen] } = route;
   const path: Stop[] = [];
   const events: TripEvent[] = [];
   let t = from?.t ?? 0;

@@ -17,7 +17,7 @@ Every dot in the hero is a request with a path, a pod, a status and a duration, 
 | Send a bad request | 422, and the answer names the wrong field |
 | A viewer places an order | 403. A viewer can still read |
 | 14 requests at once | 429 with `retry-after`, then the app sends the rest again by itself |
-| Too much load | 503. The visitor's own orders are sent again with the same key |
+| Too much load | 503. The visitor's own orders are sent again with the same key until they are confirmed; what they only wanted to read is given up after three tries |
 | Order while offline | One order with one idempotency key, sent once after reconnecting |
 | Kill a pod | Killing, Scheduled, Pulled, Started, Ready, with full pod names |
 | Scroll the log up, or walk it with the keyboard | It stands still and counts the new lines; at the end it goes on |

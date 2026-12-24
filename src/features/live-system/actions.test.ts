@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/random";
 import { createActions } from "./actions";
 import type { Camera } from "./camera";
-import { buildParticles } from "./geometry";
+import { buildParticles, PHONE, WEB } from "./geometry";
 import { findTrip, type Hit } from "./hit";
 import { FILTERS, KEEP, passes, type Req } from "./log";
 import { createModel, type Model } from "./model";
@@ -64,10 +64,9 @@ describe("orders", () => {
   it("leave from the screen the visitor hit, and the button takes turns", () => {
     const { v, actions } = setup();
     const sent = () => v.trips.at(-1)?.screen;
-    const at = { i: 0, x: 0, y: 4, z: 0 };
-    actions.hit({ kind: "ui", ...at });
+    actions.hit({ kind: "ui", i: 0, ...WEB });
     expect(sent()).toBe(1);
-    actions.hit({ kind: "phone", ...at });
+    actions.hit({ kind: "phone", i: 0, ...PHONE });
     expect(sent()).toBe(0);
     actions.run.order();
     expect(sent()).toBe(1);

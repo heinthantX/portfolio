@@ -16,7 +16,11 @@ The name in particles, and one screen down the simulated system it turns into. D
 | Swipe on the system, down or up | The page below, or the name |
 | Pointer over the name / click / press and hold | Whirlpool / blast / galaxy that explodes on release |
 | Three quick clicks on the name | It spells "200 OK", then returns |
-| Click a pod, an empty slot, a ring, the phone, the web app, a row | Kill, add, test that check, place an order from that screen, look the row up |
+| Click a pod, an empty slot, a ring, a row | Kill, add, test that check, look the row up |
+| Click a part of the web app or the phone | The top bar refreshes the orders, the side menu opens the profile (web app only), the cards and the phone's picture the products, a line of text that order, the button places a new one |
+| Click the first line after placing an order | Opens that order |
+| The same clicks as a viewer | Everything opens, only the order gets a 403 |
+| The same clicks offline | The saved copy, and a line in the log. Only an order goes to the outbox |
 | Press "Place an order" several times | The phone and the web app take turns |
 | Drop the index, then spike traffic | p95 and failures rise, the autoscaler adds pods |
 | Kill the last ready pod | Refused, and the panel says why |
@@ -32,6 +36,8 @@ The name in particles, and one screen down the simulated system it turns into. D
 - **Pod:** scheduled, ready, killed, back by itself. Rollouts replace pods one at a time.
 - **Model:** `model.ts` is a queueing model (M/M/c). Numbers on screen follow from load, pods and index; nothing is scripted.
 - **Screens:** `SCREENS` in `geometry.ts`: 0 the phone, 1 the web app. A request starts and ends at its own screen, also after a retry.
+- **Parts of a screen:** `press` in `screens.ts` turns the point into a request, and the tooltip uses the same function. The parts have no gaps, so a finger always hits one.
+- **A press:** its request leaves from the pressed part and comes back to it, and the part lights up with the answer. The button and the tour still start at the order button.
 - **Traffic:** background requests pick a screen at random. The 14 requests at once all come from the web app.
 - **Outbox:** one queue of at most 24 for both screens. When it is full, background traffic makes room for the visitor's orders.
 

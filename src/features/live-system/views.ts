@@ -51,7 +51,7 @@ export const VIEWS: View[] = [
       "Offline-first apps that sync on reconnect",
     ],
     actions: ["order", "offline"],
-    status: "{Tap} the phone or the screen to place an order.",
+    status: "{Tap} any part of the two apps: a product, an order, the menu.",
   },
   {
     tab: "API",

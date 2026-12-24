@@ -6,12 +6,14 @@ import { type Kept, MAX_PODS, type Model, ROWS, type Role } from "./model";
 import { type Particles, scatterPod, tossPod } from "./particles";
 import { planLookup, planTrip, posAt } from "./requests";
 import { ringOf, type Scene } from "./scene";
+import { press } from "./screens";
 import {
   heldLine,
   lookupLine,
   movedLine,
   newRequest,
   REFUSALS,
+  savedLine,
   scans,
   settle,
   success,
@@ -37,13 +39,13 @@ export function createActions(
   let nextIn = 0;
   let drainIn = 0;
 
-  /** Makes a place on a full screen: background traffic goes before a visitor's order does. */
+  /** Makes a place on a full screen: background traffic goes before what the visitor sent. */
   function makeRoom() {
     if (!v.full()) return;
     const [gone] = v.trips.splice(
       Math.max(
         0,
-        v.trips.findIndex((q) => !q.order),
+        v.trips.findIndex((q) => !q.own),
       ),
       1,
     );
@@ -51,8 +53,9 @@ export function createActions(
   }
 
   /**
-   * Sends one request, or keeps it on the device while offline. `own` ones are the visitor's:
-   * bigger, and listed as an order. `req` is one that waited: out of the outbox, or a retry.
+   * Sends one request, or keeps it on the device while offline. `own` is an order the visitor
+   * places. `req` is a request that is there already: a press on a screen, one out of the outbox,
+   * or a retry. `home` is where on the screen it leaves from.
    */
   function send({
     own = false,
@@ -60,6 +63,7 @@ export function createActions(
     screen = rnd() < 0.5 ? 0 : 1,
     order = null as Kept["order"],
     req = null as Req | null,
+    home = undefined as Vec | undefined,
   } = {}) {
     const query = own || deny === 2 || m.offline ? "insert" : undefined;
     const r = req ?? newRequest({ screen, own, query, bad: deny === 2 }, rnd);
@@ -84,8 +88,8 @@ export function createActions(
     makeRoom();
     v.button[screen] = Math.max(v.button[screen], 0.3);
     const reach = busy ? "busy" : r.cached ? "cache" : scans(m, r) ? "scan" : "row";
-    const plan = planTrip({ screen, deny: refusedAt, pod, reach, spin: v.spin, rnd });
-    v.trips.push({ t: 0, screen, own: o !== null, order: o, req: r, ...plan });
+    const plan = planTrip({ screen, deny: refusedAt, pod, reach, spin: v.spin, rnd, home });
+    v.trips.push({ t: 0, screen, own: r.own, home, order: o, req: r, ...plan });
   }
 
   /** The visitor's next request leaves from the other screen, unless they picked one. */
@@ -95,8 +99,8 @@ export function createActions(
     return screen;
   }
 
-  function order(on?: number) {
-    send({ own: true, screen: pickScreen(on) });
+  function order(on?: number, home?: Vec) {
+    send({ own: true, screen: pickScreen(on), home });
     if (m.offline)
       say({
         lead: "Saved on the device.",
@@ -112,6 +116,58 @@ export function createActions(
         lead: "Order sent.",
         text: "The screen updates at once, then waits for the server to agree.",
       });
+  }
+
+  /** The visitor pressed a part of a screen, and the app asks for what that part shows. */
+  function use(h: Hit) {
+    const screen = h.kind === "phone" ? 0 : 1;
+    const { query, order: n } = press(m, h);
+    const home = { x: h.x, y: h.y, z: h.z };
+    v.screenWave(h.x, h.y);
+    if (query === "insert") {
+      order(screen, home);
+      return;
+    }
+    v.sender = screen;
+    const req = newRequest({ screen, own: true, query, order: n }, rnd);
+    if (m.offline) {
+      savedLine(m, req);
+      say({
+        lead: "You can still read offline.",
+        text: "The screen shows the copy saved on the device. Only new orders wait for the network.",
+      });
+      return;
+    }
+    send({ req, screen, home });
+    if (query === "products")
+      say({
+        lead: "Opening the products.",
+        text: req.cached
+          ? "Redis has the list ready, so the database never sees this request."
+          : "The copy in Redis has expired, so this time Postgres answers.",
+      });
+    else if (query === "me")
+      say({
+        lead: "Opening your profile.",
+        text: `Your role is ${m.role}. The API still checks it on every request.`,
+      });
+    else if (query === "order")
+      say({
+        lead: `Opening order #${n}.`,
+        text: "The database finds it by its id, so it reads one row.",
+      });
+    else
+      say(
+        m.indexed
+          ? {
+              lead: "Refreshing your orders.",
+              text: "The index leads straight to your 20 newest orders.",
+            }
+          : {
+              lead: "Refreshing your orders, slowly.",
+              text: `With no index the database reads all ${rows} rows to find your 20.`,
+            },
+      );
   }
 
   function kill(i: number) {
@@ -132,9 +188,9 @@ export function createActions(
     for (const q of open) {
       const at = posAt(q.path, q.t, { x: 0, y: 0, z: 0 });
       const from = { at, t: q.t };
-      const { screen, reach } = q;
+      const { screen, reach, home } = q;
       const pod = m.pick();
-      Object.assign(q, planTrip({ screen, deny: null, pod, reach, spin: v.spin, rnd, from }));
+      Object.assign(q, planTrip({ screen, deny: null, pod, reach, spin: v.spin, rnd, home, from }));
       if (q.req?.pod) movedLine(m, q.req, m.pods[pod].id);
     }
     const moved = open.length
@@ -294,10 +350,8 @@ export function createActions(
     /** The visitor hit a part of the system. */
     hit(h: Hit) {
       v.burst(h, v.small ? 10 : 22, false, 2.6);
-      if (h.kind === "ui" || h.kind === "phone") {
-        v.screenWave(h.x, h.y);
-        order(h.kind === "phone" ? 0 : 1);
-      } else if (h.kind === "pod") kill(h.i);
+      if (h.kind === "ui" || h.kind === "phone") use(h);
+      else if (h.kind === "pod") kill(h.i);
       else if (h.kind === "slot") addPod(h.i);
       else if (h.kind === "row") lookup(h.x, h.z);
       else if (h.kind === "ring") {

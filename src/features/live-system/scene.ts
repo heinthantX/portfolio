@@ -238,8 +238,11 @@ export function createScene(m: Model, rnd: () => number, { small, reduced }: Dev
 
   function arrive(q: Trip, e: TripEvent) {
     q.events.shift();
-    if (e.kind === "done") v.finish(q);
-    else if (e.kind === "ring") v.flash[e.ring] = 1;
+    if (e.kind === "done") {
+      v.finish(q);
+      // the part the visitor pressed lights up with the answer
+      if (q.home) v.screenWave(q.home.x, q.home.y);
+    } else if (e.kind === "ring") v.flash[e.ring] = 1;
     else if (e.kind === "deny") {
       if (q.req) settle(m, q.req, q.order, REFUSALS[e.ring], rnd);
       v.flash[e.ring] = 1;

@@ -2,6 +2,7 @@ import { rowNumber } from "./geometry";
 import type { Hit } from "./hit";
 import { type Model, queryMs } from "./model";
 import type { Trip } from "./requests";
+import { press, pressHint } from "./screens";
 import { roundTrip } from "./traffic";
 
 export type Tone = "good" | "bad" | "wait";
@@ -130,10 +131,10 @@ export function describe(m: Model, h: Hit): [name: string, hint: string] {
   if (h.kind === "pod") return m.up(h.i) ? [m.pods[h.i].id, "click to kill it"] : ["starting", ""];
   if (h.kind === "slot") return ["empty slot", "click to add a pod"];
   if (h.kind === "row") return [`row ${rowNumber(h.x, h.z)}`, "click to look it up"];
-  if (h.kind === "ui") return ["web app", "click to place an order"];
+  if (h.kind === "ui") return ["web app", pressHint(press(m, h))];
   if (h.trip?.req)
     return [`${h.trip.req.method} ${h.trip.req.path}`, `${stage(h.trip)}, click to open it`];
-  if (h.kind === "phone") return ["mobile app", "click to place an order"];
+  if (h.kind === "phone") return ["mobile app", pressHint(press(m, h))];
   const rings: [string, string][] = [
     ["rate limit", "click to flood it"],
     [`role: ${m.role}`, "click to switch"],

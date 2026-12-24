@@ -15,6 +15,13 @@ export const SCREENS: Vec[] = [
   { x: 0.59, y: Y.ui - 1.04, z: 0 },
 ];
 export const [PHONE, WEB] = SCREENS;
+/** The middle of the web app's window. */
+export const WEB_X = -0.95;
+/** The lines of text on each screen: height of the first over the middle, and the step down. */
+export const LINES = [
+  { top: 0.06, step: 0.18, count: 3 },
+  { top: -0.22, step: 0.2, count: 4 },
+];
 /** Beside each screen, what it keeps while offline: the first column, and the step to the next. */
 export const OUTBOXES = [
   { x: PHONE.x + 0.82, step: 0.16 },
@@ -49,6 +56,7 @@ export interface Particles {
 }
 
 const SHARE = [0.2, 0.17, 0.24, 0.34];
+type Point = [x: number, y: number, z: number];
 
 /** Places `n` points over the system. Every other point alone still draws the whole shape. */
 export function buildParticles(n: number, rnd: () => number): Particles {
@@ -78,7 +86,7 @@ export function buildParticles(n: number, rnd: () => number): Particles {
   /** `count` points along the outline of a rect, or over its area. */
   const rect = (
     count: number,
-    [cx, cy, z]: [number, number, number],
+    [cx, cy, z]: Point,
     w: number,
     h: number,
     fill: "outline" | "area" = "outline",
@@ -104,7 +112,7 @@ export function buildParticles(n: number, rnd: () => number): Particles {
 
   // the web app: window, title bar, three dots, side menu, cards, lines of text, order button
   const u = nUi / 100;
-  const bx = -0.95;
+  const bx = WEB_X;
   const y = Y.ui;
   rect(u * 20, [bx, y, 0], 4.1, 2.6);
   rect(u * 5, [bx, y + 1.02, 0], 4.1, 0.001);
@@ -112,14 +120,20 @@ export function buildParticles(n: number, rnd: () => number): Particles {
   rect(u * 8, [bx - 1.5, y - 0.14, 0], 0.7, 1.9, "area");
   rect(u * 5, [bx - 0.53, y + 0.46, 0], 1.15, 0.78);
   for (const d of [0.62, 1.62]) rect(u * 4, [bx + d, y + 0.46, 0], 0.86, 0.78);
-  for (let l = 0; l < 4; l++)
-    rect(u * 2.4, [bx + 0.52 - (l % 2) * 0.16, y - 0.22 - l * 0.2, 0], 2.9 - (l % 2) * 0.32, 0.02);
+  const [phone, web] = LINES;
+  for (let l = 0; l < web.count; l++) {
+    const short = l % 2;
+    const at: Point = [bx + 0.52 - short * 0.16, y + web.top - l * web.step, 0];
+    rect(u * 2.4, at, 2.9 - short * 0.32, 0.02);
+  }
   rect(u * 6.5, [WEB.x, WEB.y, WEB.z], 0.86, 0.24, "area", 2);
   // the phone: frame, picture, text, order button
   rect(u * 17, [PHONE.x, y - 0.02, PHONE.z], 1.16, 2.3);
   rect(u * 4, [PHONE.x, y + 0.58, PHONE.z], 0.86, 0.62, "area");
-  for (let l = 0; l < 3; l++)
-    rect(u * 1.6, [PHONE.x - 0.08 * l, y + 0.06 - l * 0.18, PHONE.z], 0.84 - 0.16 * l, 0.02);
+  for (let l = 0; l < phone.count; l++) {
+    const at: Point = [PHONE.x - 0.08 * l, y + phone.top - l * phone.step, PHONE.z];
+    rect(u * 1.6, at, 0.84 - 0.16 * l, 0.02);
+  }
   rect(u * 9, [PHONE.x, PHONE.y, PHONE.z], 0.86, 0.24, "area", 1);
   while (i < nUi) rect(1, [bx, y, 0], 4.1, 2.6);
 

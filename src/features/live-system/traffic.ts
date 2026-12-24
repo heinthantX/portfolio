@@ -47,12 +47,17 @@ interface Wanted {
   own?: boolean;
   /** left out, it is a random part of the traffic */
   query?: Query;
+  /** the order to read; left out, any */
+  order?: number;
   /** a body the schema refuses */
   bad?: boolean;
 }
 
 /** What one of the apps sends next. */
-export function newRequest({ screen, own = false, query, bad = false }: Wanted, rnd: Rnd): Req {
+export function newRequest(
+  { screen, own = false, query, order, bad = false }: Wanted,
+  rnd: Rnd,
+): Req {
   let at = rnd();
   const wanted = (r: Route) => {
     at -= r.share;
@@ -64,7 +69,7 @@ export function newRequest({ screen, own = false, query, bad = false }: Wanted, 
   return {
     id: hex(12, rnd),
     method: route.method,
-    path: route.path(rnd),
+    path: order ? `/v1/orders/${order}` : route.path(rnd),
     screen,
     own,
     key: post ? `${hex(8, rnd)}-${hex(4, rnd)}` : null,
@@ -123,8 +128,13 @@ function answerText(m: Model, req: Req, status: number, n: number) {
     return '{ "code": "validation_error", "errors": [{ "path": "items.0.qty", "message": "Expected number, received string" }] }';
   if (status === 503) return '{ "code": "overloaded", "message": "No free worker" }';
   if (req.query === "insert") return `{ "id": ${n}, "status": "confirmed", "total": "38.00" }`;
-  if (req.query === "order")
-    return `{ "id": ${req.path.split("/").at(-1)}, "status": "shipped", "total": "24.50" }`;
+  if (req.query === "order") {
+    const id = Number(req.path.split("/").at(-1));
+    const rest = m.orders.some((o) => o.n === id)
+      ? '"status": "confirmed", "total": "38.00"'
+      : '"status": "shipped", "total": "24.50"';
+    return `{ "id": ${id}, ${rest} }`;
+  }
   if (req.query === "me") return `{ "id": 42, "role": "${m.role}" }`;
   if (req.query === "products") return '{ "items": [ … 24 products ] }';
   return '{ "items": [ … 20 orders ], "next": "eyJpZCI6OTgwfQ" }';
@@ -251,19 +261,31 @@ export function heldLine(m: Model, req: Req) {
   });
 }
 
+/** The app could not ask, so it shows what it saved the last time. */
+export function savedLine(m: Model, req: Req) {
+  m.log({
+    source: "app",
+    who: APPS[req.screen],
+    text: `${req.method} ${req.path} ${NO_NETWORK[req.screen]}, showing the saved copy`,
+    tone: "warn",
+  });
+}
+
 const REFUSED: Record<number, Order["state"]> = { 403: "403 refused", 422: "422 refused" };
 
 /**
  * The answer reaches the app: it fills in the request, writes the log, moves the visitor's order
  * on, and plans a retry where a real app would. A 429 waits as long as the server asked; an order
- * that got a 503 backs off and keeps its key, so it is never created twice.
+ * that got a 503 backs off and keeps its key, so it is never created twice. What the visitor only
+ * wanted to read is given up after three tries.
  */
 export function settle(m: Model, req: Req, order: Order | null, status: number, rnd: Rnd) {
   const made = status === 201 && !order ? m.number() : (order?.n ?? 0);
   answer(m, req, status, made, rnd);
   let wait = 0;
   if (status === 429) wait = RETRY_AFTER;
-  else if (status === 503 && order) wait = Math.min(4, 2 ** (req.attempt - 1));
+  else if (status === 503 && (order || (req.own && req.attempt < 3)))
+    wait = Math.min(4, 2 ** (req.attempt - 1));
   if (order) {
     order.state = wait ? "trying again" : (REFUSED[status] ?? "confirmed");
     order.ms = roundTrip(req);

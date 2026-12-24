@@ -87,6 +87,16 @@ The booking list on the website updates live until the ticket is ready.
 
 A search in a big city returns a very large answer. Only the fields the page needs are kept, and the search runs in two passes: a quick one that shows most hotels early, and a full one that finishes in the background.
 
+### Personal rows and search, built in-house
+
+Recommendations come from a content-based ranker: views, saves and orders as weighted signals, older views decayed, prices always read live. Search is an in-memory index with typo tolerance, under a millisecond per query. Neither needs an outside service.
+
+Analytics is consent-first, with one event schema for the web, the app and the API. Purchases are reported from the server with idempotent event ids, so a closed tab does not bend the funnel.
+
+### Security in layers
+
+Built as defence in depth: step-up authentication for sensitive actions, account lockout, signed links that expire, rate limits, and an audit trail for owner actions. The strictest rule lives in the pipeline: a card payment without 3-D Secure fails the build.
+
 ## Results
 
 > **Result:** The stored answer for a big city went from 60 MB to 15 MB, and most hotels are on the page long before the full search is done.

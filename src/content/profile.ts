@@ -53,7 +53,7 @@ export const profile = profileSchema.parse({
     {
       id: "security",
       title: "Security & access",
-      stack: ["Auth", "RBAC", "scoped queries"],
+      stack: ["Auth", "RBAC", "scoped queries", "step-up auth", "signed links", "audit trails"],
       pitch: "Permission models that are hard to get wrong",
     },
     {
@@ -105,7 +105,7 @@ export const profile = profileSchema.parse({
           name: "JustYM",
           slug: "justym",
           years: "Apr 2024 – now",
-          text: "Booking backend for tickets and hotels, the payment service, and much of the web shop and the admin app.",
+          text: "Booking backend for tickets and hotels, the payment service, and much of the web shop and the admin app. Personalization, search and layered security, all built in-house.",
           result: "Hotel search: the stored answer for a big city went from 60 MB to 15 MB.",
         },
         {

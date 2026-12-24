@@ -1,5 +1,5 @@
 import { type Camera, TAN } from "./camera";
-import { DEV, RINGS, SLOTS, Y } from "./geometry";
+import { PHONE, RINGS, SLOTS, Y } from "./geometry";
 import type { Vec } from "./math";
 
 export type PartKind = "ui" | "phone" | "pod" | "slot" | "ring" | "row";
@@ -50,8 +50,8 @@ export function findPart(
   t = -ray.o.z / ray.d.z;
   p = ray.point(t);
   if (p.x > -3.05 && p.x < 1.15 && Math.abs(p.y - Y.ui) < 1.35) offer(t, "ui", 0, p);
-  t = (DEV.z - ray.o.z) / ray.d.z;
+  t = (PHONE.z - ray.o.z) / ray.d.z;
   p = ray.point(t);
-  if (Math.abs(p.x - DEV.x) < 0.66 && Math.abs(p.y - Y.ui) < 1.22) offer(t, "phone", 0, p);
+  if (Math.abs(p.x - PHONE.x) < 0.66 && Math.abs(p.y - Y.ui) < 1.22) offer(t, "phone", 0, p);
   return best;
 }

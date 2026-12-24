@@ -35,7 +35,7 @@ export const VIEWS: View[] = [
     title: "One request, every layer.",
     text: "A simulation of the systems I build. Watch an order fall through it, or break a part.",
     points: [
-      "Phone, API, cluster and database, in the order a request meets them",
+      "Screens, API, cluster and database, in the order a request meets them",
       "The numbers come from a queueing model, so they react to what you do",
     ],
     actions: ["kill", "index", "spike", "offline"],
@@ -109,7 +109,7 @@ export const ACTION_TEXT: Record<Action, [off: string, on?: string]> = {
 
 /** The names beside the layers: the tab each opens, and where its end sits (x, height over it). */
 export const LAYER_LABELS = [
-  { text: "Interface", tab: 1, x: -3.1, lift: 1.2 },
+  { text: "Interface", tab: 1, x: -3.1, lift: 1.5 },
   { text: "API gate", tab: 2, x: -2.75, lift: 0.5 },
   { text: "Cluster", tab: 3, x: -2.9, lift: 0.3 },
   { text: "Data", tab: 4, x: -4.4, lift: 0.3 },

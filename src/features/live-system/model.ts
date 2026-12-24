@@ -13,7 +13,7 @@ export const MAX_PODS = 12;
 export const MIN_PODS = 3;
 export const CALM_RPS = 40;
 export const SPIKE_RPS = 2400;
-/** Orders the phone keeps while offline. */
+/** Requests the screens keep while offline. */
 export const OUTBOX_MAX = 24;
 /** The autoscaler's target: share of busy workers. */
 const TARGET_UTIL = 0.7;
@@ -22,7 +22,7 @@ const APP_MS = 11;
 export type Role = "viewer" | "editor" | "admin";
 export type OrderState =
   | "sending"
-  | "saved on phone"
+  | "saved on device"
   | "confirmed"
   | "429 refused"
   | "403 refused"
@@ -42,6 +42,13 @@ export interface Order {
   n: number;
   state: OrderState;
   ms?: number;
+}
+
+/** A request kept until the network is back, by the screen that sends it. */
+export interface Kept {
+  screen: number;
+  /** the visitor's own order, or null for background traffic */
+  order: Order | null;
 }
 
 /** Milliseconds the orders query takes: an index lookup, or a scan of every row. */
@@ -95,7 +102,8 @@ export function createModel(rnd: () => number, onRolled: (pod: number) => void =
     role: "editor" as Role,
     indexed: true,
     ver: 2,
-    outbox: 0,
+    /** oldest first */
+    outbox: [] as Kept[],
     p95: 60,
     failed: 0,
     util: 0,
@@ -151,17 +159,22 @@ export function createModel(rnd: () => number, onRolled: (pod: number) => void =
       if (orders.length > 5) orders.shift();
       return o;
     },
-    /** One order leaves the phone's outbox; returns it when it is still on the list. */
-    drain(): Order | null {
-      if (m.offline || m.outbox < 1) return null;
-      m.outbox--;
-      const o = orders.find((x) => x.state === "saved on phone") ?? null;
-      if (o) o.state = "sending";
-      return o;
+    /** The oldest request leaves the outbox. */
+    drain(): Kept | null {
+      if (m.offline) return null;
+      const kept = m.outbox.shift() ?? null;
+      if (kept?.order) kept.order.state = "sending";
+      return kept;
     },
-    save(own: boolean) {
-      if (own) m.order("saved on phone");
-      m.outbox = Math.min(OUTBOX_MAX, m.outbox + 1);
+    save(own: boolean, screen: number) {
+      const order = own ? m.order("saved on device") : null;
+      if (m.outbox.length >= OUTBOX_MAX) {
+        if (!order) return;
+        // full: background traffic makes room for the visitor's order
+        const spare = m.outbox.findIndex((q) => !q.order);
+        m.outbox.splice(Math.max(0, spare), 1);
+      }
+      m.outbox.push({ screen, order });
     },
 
     /** Kills a pod that takes traffic; null when it is not up or is the last one standing. */
@@ -195,7 +208,9 @@ export function createModel(rnd: () => number, onRolled: (pod: number) => void =
     toggleOffline() {
       m.offline = !m.offline;
       m.log(
-        m.offline ? "net  offline, outbox open" : `net  online, sending ${m.outbox} from outbox`,
+        m.offline
+          ? "net  offline, outbox open"
+          : `net  online, sending ${m.outbox.length} from outbox`,
       );
     },
     toggleIndex() {

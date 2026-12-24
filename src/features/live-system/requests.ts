@@ -2,11 +2,11 @@ import {
   BRANCHES,
   branchAt,
   branchNear,
-  DEV,
   LEAVES,
   leafAt,
   RINGS,
   ROOT,
+  SCREENS,
   SLOTS,
   Y,
 } from "./geometry";
@@ -26,6 +26,8 @@ export type TripEvent = { t: number } & (
 /** One request on its way through the system and back. */
 export interface Trip {
   t: number;
+  /** the screen that sent it and gets the answer: 0 the phone, 1 the web app */
+  screen: number;
   path: Stop[];
   events: TripEvent[];
   /** pod that works on it, or -1 */
@@ -41,20 +43,22 @@ export interface Trip {
 }
 
 export interface Route {
+  screen: number;
   /** ring that refuses it (0 rate limit, 1 role, 2 schema), or null when all three let it pass */
   deny: number | null;
   pod: number;
   indexed: boolean;
   spin: number;
   rnd: () => number;
-  /** a retry: carries on from here at this time instead of starting on the phone */
+  /** a retry: carries on from here at this time instead of starting on its screen */
   from?: { at: Vec; t: number };
 }
 
 type Planned = Pick<Trip, "path" | "events" | "pod" | "turn" | "out" | "end" | "refused">;
 
 /** Works out the whole trip up front: where the request is when, and what happens on the way. */
-export function planTrip({ deny, pod, indexed, spin, rnd, from }: Route): Planned {
+export function planTrip({ screen, deny, pod, indexed, spin, rnd, from }: Route): Planned {
+  const home = SCREENS[screen];
   const path: Stop[] = [];
   const events: TripEvent[] = [];
   let t = from?.t ?? 0;
@@ -65,8 +69,10 @@ export function planTrip({ deny, pod, indexed, spin, rnd, from }: Route): Planne
   };
   if (from) go(from.at.x, from.at.y, from.at.z, 0);
   else {
-    go(DEV.x, DEV.y, DEV.z, 0);
-    go(0.9, Y.api + 1.9, 0.4, 0.55);
+    go(home.x, home.y, home.z, 0);
+    // the web app hangs right over the gate, so its way in is lower
+    if (screen) go(0.3, Y.api + 1.3, 0.3, 0.45);
+    else go(0.9, Y.api + 1.9, 0.4, 0.55);
     for (const [ring, r] of RINGS.entries()) {
       go(0, Y.api + r.y, 0, ring ? 0.13 : 0.3);
       if (ring !== deny) {
@@ -75,8 +81,8 @@ export function planTrip({ deny, pod, indexed, spin, rnd, from }: Route): Planne
       }
       events.push({ t, kind: "deny", ring });
       const turn = t;
-      go(1.5 + rnd(), Y.api + 1.5, 0.9, 0.3);
-      go(DEV.x, DEV.y, DEV.z, 0.6);
+      go(screen ? -0.8 - rnd() : 1.5 + rnd(), Y.api + 1.5, 0.9, 0.3);
+      go(home.x, home.y, home.z, 0.6);
       return { path, events, pod: -1, turn, out: 0, end: t, refused: true };
     }
   }
@@ -98,7 +104,7 @@ export function planTrip({ deny, pod, indexed, spin, rnd, from }: Route): Planne
   const out = go(p.x, Y.pod, p.z, 0.5);
   go(0, Y.api - 0.6, 0, 0.42);
   go(0, Y.api + 0.9, 0, 0.3);
-  events.push({ t: go(DEV.x, DEV.y, DEV.z, 0.65), kind: "done" });
+  events.push({ t: go(home.x, home.y, home.z, 0.65), kind: "done" });
   return { path, events, pod, turn, out, end: t, refused: false };
 }
 

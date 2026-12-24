@@ -2,7 +2,7 @@
 
 Personal site of a full-stack & DevOps engineer. Next.js 16 (App Router, Cache Components), React Three Fiber, Lenis, Velite (MDX), Tailwind, shadcn/ui.
 
-The home hero is a live system: your cursor stirs the name, which is made of particles, and one scroll turns it into a small simulated product (phone, API, pods, database). Five tabs explain its layers, and visitors can break it: kill a pod, spike the traffic, drop the index. Every route also has a light ambient 3D background. Dark and light mode follow the OS on first visit, and the 3D scenes change their mood with the theme.
+The home hero is a live system: your cursor stirs the name, which is made of particles, and one scroll turns it into a small simulated product (phone and web app, API, pods, database). Five tabs explain its layers, and visitors can break it: kill a pod, spike the traffic, drop the index. Every route also has a light ambient 3D background. Dark and light mode follow the OS on first visit, and the 3D scenes change their mood with the theme.
 
 ## Run
 

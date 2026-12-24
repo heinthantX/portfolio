@@ -1,16 +1,41 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/random";
-import { branchNear, buildParticles, DEV, DISK_R, KIND, rowNumber, SLOTS, Y } from "./geometry";
+import {
+  branchNear,
+  buildParticles,
+  DISK_R,
+  KIND,
+  RINGS,
+  rowNumber,
+  SCREENS,
+  SLOTS,
+  Y,
+} from "./geometry";
 import { planLookup, planTrip, posAt } from "./requests";
 
-const route = { deny: null, pod: 1, indexed: true, spin: 0.4, rnd: mulberry32(5) };
+const route = { screen: 0, deny: null, pod: 1, indexed: true, spin: 0.4, rnd: mulberry32(5) };
 const kinds = (plan: ReturnType<typeof planTrip>) => plan.events.map((e) => e.kind).join(" ");
 
 describe("planTrip", () => {
-  it("passes three rings, a pod and one row, and ends on the phone", () => {
-    const plan = planTrip(route);
+  it("goes down to the gate from either screen without a detour", () => {
+    for (const screen of [0, 1]) {
+      const [, second, ring] = planTrip({ ...route, screen }).path;
+      expect(second[1]).toBeLessThan(SCREENS[screen].y);
+      expect(ring[1]).toBe(Y.api + RINGS[0].y);
+    }
+  });
+
+  it.each([0, 1])("passes every layer and answers on the screen that asked (%i)", (screen) => {
+    const plan = planTrip({ ...route, screen });
+    const home = [SCREENS[screen].x, SCREENS[screen].y, SCREENS[screen].z];
     expect(kinds(plan)).toBe("ring ring ring pod hit done");
-    expect(plan.path.at(-1)?.slice(0, 3)).toEqual([DEV.x, DEV.y, DEV.z]);
+    expect(plan.path[0].slice(0, 3)).toEqual(home);
+    expect(plan.path.at(-1)?.slice(0, 3)).toEqual(home);
+    expect(
+      planTrip({ ...route, screen, deny: 1 })
+        .path.at(-1)
+        ?.slice(0, 3),
+    ).toEqual(home);
     expect(plan.turn).toBeLessThan(plan.out);
     expect(plan.out).toBeLessThan(plan.end);
     for (let i = 1; i < plan.path.length; i++)

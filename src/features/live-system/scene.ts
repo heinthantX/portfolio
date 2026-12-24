@@ -85,8 +85,9 @@ export function createScene(m: Model, rnd: () => number, { small, reduced }: Dev
     ringHover: [0, 0, 0],
     ringKick: [0, 0, 0],
     ringTurn: [0, 0, 0],
-    // the screens
-    button: 0,
+    // the screens: how lit each order button is, and which one the visitor last sent from
+    button: [0, 0],
+    sender: 1,
     screenWaves: [] as Wave[],
     // the rows
     diskWaves: [] as Wave[],
@@ -149,7 +150,7 @@ export function createScene(m: Model, rnd: () => number, { small, reduced }: Dev
     step(dt: number) {
       const near = ease(dt, 12);
       v.appear = Math.min(1, v.appear + dt / 0.4);
-      v.button *= Math.exp(-dt * 3.4);
+      for (const i of [0, 1]) v.button[i] *= Math.exp(-dt * 3.4);
       v.tree = mix(v.tree, m.indexed ? 1 : 0, ease(dt, 4));
       if (!reduced) v.spin += dt * 0.045;
       for (let i = 0; i < 4; i++)

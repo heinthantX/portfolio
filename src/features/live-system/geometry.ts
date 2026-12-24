@@ -9,8 +9,17 @@ export const RINGS = [
   { y: 0, r: 1.95 },
   { y: -0.62, r: 1.4 },
 ];
-/** The order button on the phone: where requests start and answers land. */
-export const DEV: Vec = { x: 2.35, y: Y.ui - 0.78, z: 0.7 };
+/** The screens that send requests, by their order buttons: the phone, then the web app. */
+export const SCREENS: Vec[] = [
+  { x: 2.35, y: Y.ui - 0.78, z: 0.7 },
+  { x: 0.59, y: Y.ui - 1.04, z: 0 },
+];
+export const [PHONE, WEB] = SCREENS;
+/** Beside each screen, what it keeps while offline: the first column, and the step to the next. */
+export const OUTBOXES = [
+  { x: PHONE.x + 0.82, step: 0.16 },
+  { x: -3.2, step: -0.16 },
+];
 export const DISK_R = 4.3;
 
 /** Pod slots, nearest the middle first, so the cluster grows outward. */
@@ -33,7 +42,7 @@ export interface Particles {
   heat: Float32Array;
   rand: Float32Array;
   kind: Uint8Array;
-  /** ui: 1 on the order button; gate: ring; pod: slot */
+  /** ui: 1 on the phone's order button, 2 on the web app's; gate: ring; pod: slot */
   group: Uint8Array;
   /** gate and rows: radius and angle, since both turn */
   polar: Float32Array;
@@ -72,7 +81,8 @@ export function buildParticles(n: number, rnd: () => number): Particles {
     [cx, cy, z]: [number, number, number],
     w: number,
     h: number,
-    fill: "outline" | "area" | "button" = "outline",
+    fill: "outline" | "area" = "outline",
+    group = 0,
   ) => {
     for (let j = 0; j < count; j++) {
       let x = (rnd() - 0.5) * w;
@@ -88,34 +98,29 @@ export function buildParticles(n: number, rnd: () => number): Particles {
         }
       }
       const jitter = (s: number) => (rnd() - 0.5) * s;
-      put(
-        cx + x + jitter(0.012),
-        cy + y + jitter(0.012),
-        z + jitter(0.02),
-        KIND.ui,
-        fill === "button" ? 1 : 0,
-      );
+      put(cx + x + jitter(0.012), cy + y + jitter(0.012), z + jitter(0.02), KIND.ui, group);
     }
   };
 
-  // the web app: window, title bar, three dots, side menu, cards, lines of text
+  // the web app: window, title bar, three dots, side menu, cards, lines of text, order button
   const u = nUi / 100;
   const bx = -0.95;
   const y = Y.ui;
-  rect(u * 22, [bx, y, 0], 4.1, 2.6);
+  rect(u * 20, [bx, y, 0], 4.1, 2.6);
   rect(u * 5, [bx, y + 1.02, 0], 4.1, 0.001);
   for (const d of [-1.85, -1.68, -1.51]) rect(u, [bx + d, y + 1.17, 0], 0.06, 0.06, "area");
   rect(u * 8, [bx - 1.5, y - 0.14, 0], 0.7, 1.9, "area");
   rect(u * 5, [bx - 0.53, y + 0.46, 0], 1.15, 0.78);
   for (const d of [0.62, 1.62]) rect(u * 4, [bx + d, y + 0.46, 0], 0.86, 0.78);
-  for (let l = 0; l < 5; l++)
+  for (let l = 0; l < 4; l++)
     rect(u * 2.4, [bx + 0.52 - (l % 2) * 0.16, y - 0.22 - l * 0.2, 0], 2.9 - (l % 2) * 0.32, 0.02);
+  rect(u * 6.5, [WEB.x, WEB.y, WEB.z], 0.86, 0.24, "area", 2);
   // the phone: frame, picture, text, order button
-  rect(u * 17, [DEV.x, y - 0.02, DEV.z], 1.16, 2.3);
-  rect(u * 4, [DEV.x, y + 0.58, DEV.z], 0.86, 0.62, "area");
+  rect(u * 17, [PHONE.x, y - 0.02, PHONE.z], 1.16, 2.3);
+  rect(u * 4, [PHONE.x, y + 0.58, PHONE.z], 0.86, 0.62, "area");
   for (let l = 0; l < 3; l++)
-    rect(u * 1.6, [DEV.x - 0.08 * l, y + 0.06 - l * 0.18, DEV.z], 0.84 - 0.16 * l, 0.02);
-  rect(u * 9, [DEV.x, DEV.y, DEV.z], 0.86, 0.24, "button");
+    rect(u * 1.6, [PHONE.x - 0.08 * l, y + 0.06 - l * 0.18, PHONE.z], 0.84 - 0.16 * l, 0.02);
+  rect(u * 9, [PHONE.x, PHONE.y, PHONE.z], 0.86, 0.24, "area", 1);
   while (i < nUi) rect(1, [bx, y, 0], 4.1, 2.6);
 
   // the gate: three rings, each cut into 12 arcs

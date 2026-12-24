@@ -322,7 +322,8 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       return;
     }
     actions.run[a]();
-    fire(a, e, () => actions.land(a, actions.goal(a)));
+    const at = actions.goal(a);
+    fire(a, e, () => actions.land(a, at));
     publish();
   }
 

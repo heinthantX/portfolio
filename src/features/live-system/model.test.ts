@@ -96,21 +96,27 @@ describe("outbox", () => {
   it("keeps orders made offline and sends them in order", () => {
     const m = fresh();
     m.toggleOffline();
-    m.save(true);
-    m.save(true);
+    m.save(true, 0);
+    m.save(false, 1);
+    m.save(true, 1);
     expect(m.drain()).toBeNull();
     m.toggleOffline();
-    const [a, b] = [m.drain(), m.drain()];
-    expect(a?.n).toBeLessThan(b?.n ?? 0);
-    expect(a?.state).toBe("sending");
-    expect(m.outbox).toBe(0);
+    const [a, b, c] = [m.drain(), m.drain(), m.drain()];
+    expect([a?.screen, b?.screen, c?.screen]).toEqual([0, 1, 1]);
+    expect(b?.order).toBeNull();
+    expect(a?.order?.n).toBeLessThan(c?.order?.n ?? 0);
+    expect(a?.order?.state).toBe("sending");
+    expect(m.outbox).toHaveLength(0);
     expect(m.drain()).toBeNull();
   });
 
-  it("is bounded", () => {
+  it("is bounded, and background traffic makes room for the visitor's orders", () => {
     const m = fresh();
-    for (let i = 0; i < 100; i++) m.save(false);
-    expect(m.outbox).toBe(OUTBOX_MAX);
+    for (let i = 0; i < 100; i++) m.save(false, i % 2);
+    expect(m.outbox).toHaveLength(OUTBOX_MAX);
+    m.save(true, 0);
+    expect(m.outbox).toHaveLength(OUTBOX_MAX);
+    expect(m.outbox.at(-1)?.order).toBe(m.orders.at(-1));
   });
 });
 
@@ -124,7 +130,7 @@ it("stays sane whatever is pressed, in any order", () => {
     () => m.toggleSpike(),
     () => m.toggleIndex(),
     () => m.toggleOffline(),
-    () => m.save(true),
+    () => m.save(true, 1),
     () => m.drain(),
     () => m.setRole(rnd() < 0.5 ? "viewer" : "admin"),
   ];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/random";
 import { type Box, createCamera, nameSpace, shotFor } from "./camera";
-import { buildParticles, DEV, KIND, RINGS, SLOTS, Y } from "./geometry";
+import { buildParticles, KIND, PHONE, RINGS, SLOTS, WEB, Y } from "./geometry";
 import { findPart } from "./hit";
 
 /** Stage sizes with the box engine.ts leaves next to the panel. */
@@ -74,7 +74,8 @@ describe("findPart", () => {
 
   it("finds each kind of part where it is drawn", () => {
     expect(find(1, -1, Y.ui, 0)?.kind).toBe("ui");
-    expect(find(1, DEV.x, Y.ui, DEV.z)?.kind).toBe("phone");
+    expect(find(1, PHONE.x, Y.ui, PHONE.z)?.kind).toBe("phone");
+    expect(find(1, WEB.x, WEB.y, WEB.z)?.kind).toBe("ui");
     expect(find(3, SLOTS[1].x, Y.pod, SLOTS[1].z)).toMatchObject({ kind: "pod", i: 1 });
     expect(find(3, SLOTS[11].x, Y.pod - 0.46, SLOTS[11].z)).toMatchObject({ kind: "slot", i: 11 });
     for (const [i, r] of RINGS.entries())

@@ -1,7 +1,7 @@
-import { DEV, RINGS, ROOT, rowNumber, SLOTS, Y } from "./geometry";
+import { RINGS, ROOT, rowNumber, SCREENS, SLOTS, Y } from "./geometry";
 import type { Hit } from "./hit";
 import type { Vec } from "./math";
-import { MAX_PODS, type Model, type Order, queryMs, ROWS, type Role } from "./model";
+import { type Kept, MAX_PODS, type Model, queryMs, ROWS, type Role } from "./model";
 import { type Particles, scatterPod, tossPod } from "./particles";
 import { planLookup, planTrip, posAt } from "./requests";
 import { ringOf, type Scene } from "./scene";
@@ -40,8 +40,13 @@ export function createActions(
   }
 
   /** Sends one request. `own` ones are the visitor's: bigger, and listed as an order. */
-  function send({ own = false, deny = null as number | null, order = null as Order | null } = {}) {
-    if (m.offline) return m.save(own);
+  function send({
+    own = false,
+    deny = null as number | null,
+    screen = rnd() < 0.5 ? 0 : 1,
+    order = null as Kept["order"],
+  } = {}) {
+    if (m.offline) return m.save(own, screen);
     const refusedAt = deny === 0 ? 0 : m.role === "viewer" ? 1 : deny;
     const o = order ?? (own ? m.order("sending") : null);
     if (v.reduced) {
@@ -54,8 +59,35 @@ export function createActions(
     if (pod < 0 && refusedAt === null) return;
     if (v.full() && !o) return;
     makeRoom();
-    const plan = planTrip({ deny: refusedAt, pod, indexed: m.indexed, spin: v.spin, rnd });
-    v.trips.push({ t: 0, own: o !== null, order: o, ...plan });
+    v.button[screen] = Math.max(v.button[screen], 0.3);
+    const plan = planTrip({ screen, deny: refusedAt, pod, indexed: m.indexed, spin: v.spin, rnd });
+    v.trips.push({ t: 0, screen, own: o !== null, order: o, ...plan });
+  }
+
+  /** The visitor's next request leaves from the other screen, unless they picked one. */
+  function pickScreen(screen = 1 - v.sender) {
+    v.sender = screen;
+    v.button[screen] = 1;
+    return screen;
+  }
+
+  function order(on?: number) {
+    send({ own: true, screen: pickScreen(on) });
+    if (m.offline)
+      say({
+        lead: "Saved on the device.",
+        text: "The screen already shows the order. It sends when the network is back.",
+      });
+    else if (m.role === "viewer")
+      say({
+        lead: "403.",
+        text: "A viewer can't place orders, so the API stops it before any code runs.",
+      });
+    else
+      say({
+        lead: "Order sent.",
+        text: "The screen updates at once, then waits for the server to agree.",
+      });
   }
 
   function kill(i: number) {
@@ -73,10 +105,9 @@ export function createActions(
     for (const q of open) {
       const at = posAt(q.path, q.t, { x: 0, y: 0, z: 0 });
       const from = { at, t: q.t };
-      Object.assign(
-        q,
-        planTrip({ deny: null, pod: m.pick(), indexed: m.indexed, spin: v.spin, rnd, from }),
-      );
+      const { indexed } = m;
+      const route = { screen: q.screen, deny: null, pod: m.pick(), indexed, spin: v.spin };
+      Object.assign(q, planTrip({ ...route, rnd, from }));
     }
     m.log(`pod/${id}  killed`);
     m.log(`retry ${open.length} in flight, 0 lost`);
@@ -102,7 +133,7 @@ export function createActions(
     if (!v.reduced) {
       makeRoom();
       const plan = planLookup(x, z, m.indexed, v.spin);
-      v.trips.push({ t: 0, own: true, order: null, ...plan });
+      v.trips.push({ t: 0, screen: 0, own: true, order: null, ...plan });
     }
     m.log(`select  row ${no}  ${queryMs(m.indexed)} ms`);
     say(
@@ -134,32 +165,14 @@ export function createActions(
   }
 
   const run: Record<Action, () => void> = {
-    order() {
-      v.button = 1;
-      send({ own: true });
-      if (m.offline)
-        say({
-          lead: "Saved on the phone.",
-          text: "The screen already shows the order. It sends when the network is back.",
-        });
-      else if (m.role === "viewer")
-        say({
-          lead: "403.",
-          text: "A viewer can't place orders, so the API stops it before any code runs.",
-        });
-      else
-        say({
-          lead: "Order sent.",
-          text: "The screen updates at once, then waits for the server to agree.",
-        });
-    },
+    order: () => order(),
     offline() {
       m.toggleOffline();
       say(
         m.offline
           ? {
               lead: "No network.",
-              text: "Orders queue in the phone's outbox, in the order they were made.",
+              text: "Each screen keeps its orders in an outbox, in the order they were made.",
             }
           : {
               lead: "Back online.",
@@ -172,7 +185,7 @@ export function createActions(
     admin: () => setRole("admin"),
     bad() {
       if (m.offline) m.toggleOffline();
-      send({ own: true, deny: 2 });
+      send({ own: true, deny: 2, screen: pickScreen() });
       if (m.role === "viewer") {
         say({
           lead: "403, not 422.",
@@ -259,7 +272,7 @@ export function createActions(
       v.burst(h, v.small ? 10 : 22, false, 2.6);
       if (h.kind === "ui" || h.kind === "phone") {
         v.screenWave(h.x, h.y);
-        run.order();
+        order(h.kind === "phone" ? 0 : 1);
       } else if (h.kind === "pod") kill(h.i);
       else if (h.kind === "slot") addPod(h.i);
       else if (h.kind === "row") lookup(h.x, h.z);
@@ -273,7 +286,7 @@ export function createActions(
 
     /** Where a control's bolt lands. */
     goal(a: Action): Vec {
-      if (a === "order" || a === "offline") return DEV;
+      if (a === "order" || a === "offline") return SCREENS[v.sender];
       if (a === "kill" && v.target >= 0)
         return { x: SLOTS[v.target].x, y: Y.pod, z: SLOTS[v.target].z };
       if (a === "ship" || a === "kill") return { x: 0, y: Y.pod, z: 0 };
@@ -289,7 +302,7 @@ export function createActions(
       v.burst(at, v.small ? 12 : 26, loss, 3);
       if (a === "spike") v.ringKick.fill(1);
       else if (ringOf(a) >= 0) v.ringKick[ringOf(a)] = 1;
-      else if (a === "order") v.screenWave(DEV.x, DEV.y);
+      else if (a === "order") v.screenWave(at.x, at.y);
       else if (a === "index") v.diskWave(0, 0);
     },
 
@@ -298,7 +311,8 @@ export function createActions(
       if (flood.length) {
         floodIn -= dt;
         if (floodIn <= 0) {
-          send({ deny: flood.shift() ? 0 : null });
+          // the limit counts per client, so all 14 come from one screen
+          send({ deny: flood.shift() ? 0 : null, screen: 1 });
           floodIn = 0.055;
         }
       }
@@ -309,10 +323,10 @@ export function createActions(
           nextIn = (m.offline ? 0.45 : m.spiking() ? 0.075 : 0.42) * (0.6 + rnd() * 0.8);
         }
       }
-      if (!m.offline && m.outbox > 0) {
+      if (!m.offline && m.outbox.length) {
         drainIn -= dt;
         if (drainIn <= 0) {
-          send({ order: m.drain() });
+          send(m.drain() ?? {});
           drainIn = 0.09;
         }
       }

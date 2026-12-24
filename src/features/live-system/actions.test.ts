@@ -48,17 +48,42 @@ describe("orders", () => {
     const { m, actions, run, last } = setup();
     actions.run.offline();
     for (let i = 0; i < 3; i++) actions.run.order();
-    expect(last().state).toBe("saved on phone");
+    expect(last().state).toBe("saved on device");
+    expect(new Set(m.outbox.map((q) => q.screen)).size).toBe(2);
     actions.run.offline();
     run(8);
-    expect(m.outbox).toBe(0);
+    expect(m.outbox).toHaveLength(0);
     expect(m.orders.map((o) => o.state)).toEqual(Array(5).fill("confirmed"));
+  });
+
+  it("leave from the screen the visitor hit, and the button takes turns", () => {
+    const { v, actions } = setup();
+    const sent = () => v.trips.at(-1)?.screen;
+    const at = { i: 0, x: 0, y: 4, z: 0 };
+    actions.hit({ kind: "ui", ...at });
+    expect(sent()).toBe(1);
+    actions.hit({ kind: "phone", ...at });
+    expect(sent()).toBe(0);
+    actions.run.order();
+    expect(sent()).toBe(1);
+    actions.run.order();
+    expect(sent()).toBe(0);
+  });
+
+  it("come from both screens in the background too", () => {
+    const { v, run } = setup();
+    const seen = new Set<number>();
+    for (let i = 0; i < 20; i++) {
+      run(0.5);
+      for (const q of v.trips) seen.add(q.screen);
+    }
+    expect([...seen].sort()).toEqual([0, 1]);
   });
 
   it("survive a killed pod and a full screen", () => {
     const { m, v, actions, run } = setup({ small: true });
     actions.run.spike();
-    run(4);
+    for (let i = 0; i < 80 && !v.full(); i++) run(0.1);
     expect(v.full()).toBe(true);
     for (let i = 0; i < 4; i++) {
       actions.run.order();

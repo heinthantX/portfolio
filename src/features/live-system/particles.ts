@@ -16,8 +16,10 @@ const o = { x: 0, y: 0, z: 0, glow: 0, bad: 0, alpha: 0, size: 0 };
 const hill = (d: number) => (d * d < 6 ? Math.exp(-d * d) : 0);
 
 function screenPoint(p: Particles, i: number, v: Scene, now: number, live: number) {
-  if (p.group[i]) {
-    o.glow = v.button * 1.2 + (v.preview === "order" ? 0.7 : 0);
+  const screen = p.group[i] - 1;
+  if (screen >= 0) {
+    // hovering "Place an order" lights the screen that sends next
+    o.glow = v.button[screen] * 1.2 + (v.preview === "order" && screen !== v.sender ? 0.7 : 0);
     o.alpha = 0.9;
     if (v.preview === "offline") o.bad = 0.7;
   }
@@ -144,7 +146,7 @@ export function stepParticles(
   const live = v.reduced ? 0 : 1;
   const { s, light, charge, vortex, pointer, shocks } = v;
   const layers = [c.ui, c.api, c.pod, c.db];
-  const phone: Rgb = m.offline ? c.bad : c.amber;
+  const button: Rgb = m.offline ? c.bad : c.amber;
   const cool = Math.exp(-dt * 1.35);
   const swirlR = (v.small ? 1 : 1.5) + charge * 17;
   const swirlOut = v.small ? 0.8 : 1.2;
@@ -167,7 +169,7 @@ export function stepParticles(
     if (t > 0) {
       if (kind === KIND.ui) {
         screenPoint(p, i, v, now, live);
-        if (p.group[i]) color = phone;
+        if (p.group[i]) color = button;
       } else if (kind === KIND.gate) gatePoint(p, i, v, live);
       else if (kind === KIND.pod) podPoint(p, i, v, m, live);
       else if (kind === KIND.row) rowPoint(p, i, v, now, live);

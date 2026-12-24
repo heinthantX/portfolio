@@ -16,10 +16,11 @@ The name in particles, and one screen down the simulated system it turns into. D
 | Swipe on the system, down or up | The page below, or the name |
 | Pointer over the name / click / press and hold | Whirlpool / blast / galaxy that explodes on release |
 | Three quick clicks on the name | It spells "200 OK", then returns |
-| Click a pod, an empty slot, a ring, the phone, the screen, a row | Kill, add, test that check, place an order, look the row up |
+| Click a pod, an empty slot, a ring, the phone, the web app, a row | Kill, add, test that check, place an order from that screen, look the row up |
+| Press "Place an order" several times | The phone and the web app take turns |
 | Drop the index, then spike traffic | p95 and failures rise, the autoscaler adds pods |
 | Kill the last ready pod | Refused, and the panel says why |
-| Go offline, place orders, reconnect | Orders wait in the outbox, then send |
+| Go offline, place orders, reconnect | Orders wait beside the screen that made them, then send from there, oldest first |
 | Keyboard | Arrows, Home and End move the tabs; Page and Space keys move the stops |
 | Reduced motion | No tour, no stream, instant moves; every control still works |
 | No WebGL | `StaticHero`: poster and plain text of all layers |
@@ -30,6 +31,10 @@ The name in particles, and one screen down the simulated system it turns into. D
 - **Tabs:** System, Interface, API, Cluster, Data (`views.ts`). The tour plays them until the visitor presses, picks a tab, or focuses by keyboard.
 - **Pod:** scheduled, ready, killed, back by itself. Rollouts replace pods one at a time.
 - **Model:** `model.ts` is a queueing model (M/M/c). Numbers on screen follow from load, pods and index; nothing is scripted.
+
+- **Screens:** `SCREENS` in `geometry.ts`: 0 the phone, 1 the web app. A request starts and ends at its own screen, also after a retry.
+- **Traffic:** background requests pick a screen at random. The 14 requests at once all come from the web app.
+- **Outbox:** one queue of at most 24 for both screens. When it is full, background traffic makes room for the visitor's orders.
 
 ## Rules
 - One raw WebGL1 canvas in a sticky stage. No three.js here; `engine.ts` is the only file that touches the DOM per frame.
@@ -51,4 +56,4 @@ The name in particles, and one screen down the simulated system it turns into. D
 ## Risks
 - Real iPhone Safari is unverified; Playwright WebKit passes.
 - The slow-frame fallback has not been triggered in a test (unverified).
-- Posters and the demo video are screenshots: run `scripts/hero-poster.mjs` and `scripts/demo-video.mjs` after a visual change.
+- Posters and the demo video are screenshots: run `scripts/hero-poster.mjs` (also draws the cover of the "This Portfolio" case study) and `scripts/demo-video.mjs` after a visual change.

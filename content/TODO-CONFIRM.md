@@ -21,6 +21,7 @@ The first four have `mock: true`. They show up in `pnpm dev` with a "Sample" bad
 - [ ] `zero-downtime-deploy-pipeline.mdx`: replace or delete.
 - [x] `justym`, `class-map`, `cgc-learn`, `epic-uni` and `mm-fonts-hub` are real (`mock: false`).
 - [ ] `this-portfolio.mdx` is real (`mock: false`). Read it once and adjust the wording.
+- [ ] `hti-tike.mdx` is real (`mock: false`). Read it once and adjust the wording.
 
 ## Notes (`content/notes/`)
 

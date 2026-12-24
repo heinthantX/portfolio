@@ -1,0 +1,91 @@
+---
+title: "Hti Tike"
+slug: "hti-tike"
+summary: "A website that checks Thai lottery tickets. The ticket floats on a river in a lotus, and light shows if it won."
+outcome: "Scan, type or drop a photo of a Thai lottery ticket and see if it won. The answer is a short 3D scene, in Burmese, Thai or English."
+date: "2026-12-25"
+cover: "/media/work-hti-tike.avif"
+tags:
+  - "front-end"
+  - "back-end"
+stack:
+  - "React 19"
+  - "TypeScript"
+  - "Three.js"
+  - "React Three Fiber"
+  - "GLSL"
+  - "Vite"
+  - "IndexedDB"
+  - "Vercel Functions"
+  - "Playwright"
+role: "Personal project"
+timeline: "Dec 2026"
+links:
+  - label: "Live site"
+    href: "https://hti-tike.vercel.app"
+featured: true
+order: 7
+mock: false
+---
+
+## Problem
+
+Twice a month, people in Thailand compare their lottery tickets with a long table of numbers. For somebody from Myanmar who does not read Thai, that is harder still. One mistake, and a winning ticket ends in the bin.
+
+Hti Tike, Burmese for a lottery ticket, does the comparing. It also makes the wait for the answer worth watching.
+
+## What it does
+
+- **Add a ticket:** scan its code with the camera, choose or drop a photo, type the number, or paste many numbers at once.
+- **Watch the answer:** light passes behind the paper, digit by digit. The digits that belong to a winning number stay lit.
+- **Win or no win:** a win opens the lotus, with gold leaf, fireworks and lanterns. Without a win, the river carries the ticket away.
+- **Check all:** every ticket at once, with all prizes added up and the last day to claim them.
+- **Results:** the full official table of each draw, with your own numbers marked.
+- **Three languages:** Burmese, Thai and English.
+
+## Constraints
+
+> **Constraint:** The answer must be right. The animation only shows a result that is already worked out, and it gives no hint before the last digit.
+
+- It never says "one digit away". That is a known push to gamble more.
+- Tickets stay in the browser. There is no account and no tracking.
+- It runs on a free plan, where the server's storage can be emptied at any time.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Ticket[Camera, photo or typing] --> Site[Website]
+    Site --> Saved[(Tickets and results in the browser)]
+    Site --> Check[Prize rules]
+    Check --> Scene[3D scene]
+    Check --> Flat[Flat version]
+    Site --> API[Results API]
+    Timer[Schedule on draw days] --> API
+    API --> Cache[(Cache)]
+    API --> Official[Official lottery site]
+```
+
+## How it works
+
+### A scene that cannot lie
+
+The timing of the whole reveal is one plain function: from a result and a moment to what is on the screen. Tests run it with random tickets and moments, and check that a win and a loss look the same until the last digit is lit.
+
+### 3D that waits its turn
+
+The form works after 100 kB of code. The 3D part loads after it and takes over the same place on the page. A browser without WebGL, or a computer that is too slow, gets a flat version with the same steps.
+
+### Storage that is allowed to forget
+
+Two years of results are part of the code. Newer ones come from the official site, at most once a minute, and stay in a cache. If the cache is emptied, the next visit fills it again. All results are saved in the browser on the first visit, so every month opens without a connection.
+
+## Results
+
+> **Result:** The reveal runs at 60 frames per second on an M1 Mac, and at 58 with the processor slowed six times. The form is ready in a quarter of a second.
+
+Browser tests cover the whole path: adding a ticket, the camera, both endings, all three languages and use without a connection.
+
+## Stack
+
+React and TypeScript, built with Vite. Three.js and React Three Fiber for the river, with shaders written in GLSL. IndexedDB for the tickets, a Vercel Function for the results. Vitest, fast-check and Playwright for the tests.

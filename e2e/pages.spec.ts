@@ -12,6 +12,7 @@ const HTML_ROUTES = [
   "/work/epic-uni",
   "/work/mm-fonts-hub",
   "/work/this-portfolio",
+  "/work/hti-tike",
   "/notes",
   "/resume",
   "/uses",

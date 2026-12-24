@@ -17,5 +17,8 @@ Shared AI style line: *"Dark graphite background, isometric technical illustrati
 ## Covers of the Digit House products, 2026-12-24
 work-justym, work-class-map, work-cgc-learn, work-epic-uni and work-mm-fonts-hub show the product images from the public pages at https://www.digithouse.co/en/products and https://www.digithouse.co/en/clientProjects, on a dark background. PNG sources: `docs/design/covers-src/`.
 
+## work-hti-tike.avif
+Screenshots of https://hti-tike.vercel.app in a drawn screen and phone, own work. 2026-12-25.
+
 ## work-this-portfolio.avif
 Screenshot of this site (hero, Interface chapter), own work. 2026-10-15.

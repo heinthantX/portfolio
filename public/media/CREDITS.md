@@ -20,5 +20,8 @@ work-justym, work-class-map, work-cgc-learn, work-epic-uni and work-mm-fonts-hub
 ## work-hti-tike.avif
 Screenshots of https://hti-tike.vercel.app in a drawn screen and phone, own work. 2026-12-25.
 
+## work-hti-tike.mp4, work-hti-tike-film.avif
+Film of the same site and one frame of it: a whole day at high speed, then a winning ticket. Own work. 2026-12-25.
+
 ## work-this-portfolio.avif
 Screenshot of this site (hero, Interface chapter), own work. 2026-10-15.

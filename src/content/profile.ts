@@ -200,7 +200,7 @@ export const profile = profileSchema.parse({
       items: [
         {
           name: "Multi-agent orchestration",
-          note: "A planning agent scopes and reviews, implementation agents build spec’d units, every gate human-verified.",
+          note: "I set the direction, and several agents research, build and test in parallel. A feature goes from idea to production, with its tests and docs, often on the same day.",
         },
       ],
     },

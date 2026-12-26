@@ -18,10 +18,8 @@ export function UsesPage() {
             <ScrollWords as="span" mode="load" text="Workspace, tools & setup" />
           </h1>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            A living catalog of software, runtimes, and engineering workflows that support
-            day-to-day development. Delivery follows a multi-agent workflow where planning agents
-            scope and review changes, implementation agents build scoped units, and automated local
-            gates verify every commit before release.
+            The tools and workflow I ship with. AI agents work for me in parallel, so I can move the
+            interface, the backend and the infrastructure forward at the same time.
           </p>
         </div>
 

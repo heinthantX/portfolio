@@ -35,7 +35,7 @@ describe("planTrip", () => {
   it.each([0, 1])("passes every layer and answers on the screen that asked (%i)", (screen) => {
     const plan = planTrip({ ...route, screen });
     const home = [SCREENS[screen].x, SCREENS[screen].y, SCREENS[screen].z];
-    expect(kinds(plan)).toBe("ring ring ring pod hit done");
+    expect(kinds(plan)).toBe("ring ring ring pod hit answer done");
     expect(plan.path[0].slice(0, 3)).toEqual(home);
     expect(plan.path.at(-1)?.slice(0, 3)).toEqual(home);
     expect(
@@ -59,7 +59,7 @@ describe("planTrip", () => {
 
   it("scans the whole disk without an index, which takes longer", () => {
     const slow = planTrip({ ...route, reach: "scan" });
-    expect(kinds(slow)).toBe("ring ring ring pod scan done");
+    expect(kinds(slow)).toBe("ring ring ring pod scan answer done");
     expect(slow.end).toBeGreaterThan(planTrip(route).end + 0.5);
   });
 
@@ -68,7 +68,7 @@ describe("planTrip", () => {
     ["busy", true],
   ] as const)("turns back at the pod, over the database (%s)", (reach, refused) => {
     const plan = planTrip({ ...route, reach });
-    expect(kinds(plan)).toBe("ring ring ring pod done");
+    expect(kinds(plan)).toBe("ring ring ring pod answer done");
     expect(plan.refused).toBe(refused);
     expect(Math.min(...plan.path.map((s) => s[1]))).toBeGreaterThan(Y.pod - 0.1);
     expect(plan.end).toBeLessThan(planTrip(route).end);
@@ -78,7 +78,7 @@ describe("planTrip", () => {
     const at = { x: 1, y: 0, z: 0.5 };
     const plan = planTrip({ ...route, from: { at, t: 1.5 } });
     expect(posAt(plan.path, 1.5, { x: 0, y: 0, z: 0 })).toEqual(at);
-    expect(kinds(plan)).toBe("pod hit done");
+    expect(kinds(plan)).toBe("pod hit answer done");
     expect(plan.events[0].t).toBeGreaterThan(1.5);
   });
 });

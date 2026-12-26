@@ -1,7 +1,8 @@
-import { KIND, type Particles, SLOTS, Y } from "./geometry";
+import { KIND, LOOSE, type Particles, SLOTS, Y } from "./geometry";
 import { clamp, mix, smooth } from "./math";
 import type { Model } from "./model";
 import type { Palette, Rgb } from "./palette";
+import { type Build, POSE } from "./pieces";
 import type { Scene } from "./scene";
 
 export type { Particles } from "./geometry";
@@ -136,6 +137,7 @@ export function stepParticles(
   p: Particles,
   v: Scene,
   m: Model,
+  b: Build,
   c: Palette,
   dt: number,
   scale: number,
@@ -146,6 +148,7 @@ export function stepParticles(
   const live = v.reduced ? 0 : 1;
   const { s, light, charge, vortex, pointer, shocks } = v;
   const layers = [c.ui, c.api, c.pod, c.db];
+  const q = b.poses;
   const button: Rgb = m.offline ? c.bad : c.amber;
   const cool = Math.exp(-dt * 1.35);
   const swirlR = (v.small ? 1 : 1.5) + charge * 17;
@@ -174,6 +177,19 @@ export function stepParticles(
       else if (kind === KIND.pod) podPoint(p, i, v, m, live);
       else if (kind === KIND.row) rowPoint(p, i, v, now, live);
       else dustPoint(p, i, now, live);
+    }
+    // a piece moves as one rigid body, so its shift is added after the springs
+    let ay = 0;
+    let az = 0;
+    let seen = 1;
+    const g = p.piece[i] * POSE;
+    if (t > 0 && p.piece[i] !== LOOSE) {
+      const y = o.y - q[g + 1];
+      const z = o.z - q[g + 2];
+      ay = (q[g + 3] * y + q[g + 4] * z + q[g + 5] - y) * t;
+      az = (q[g + 3] * z - q[g + 4] * y - z) * t;
+      seen = mix(1, q[g + 6], t);
+      o.glow += q[g + 7];
     }
 
     let caught = 0;
@@ -215,12 +231,12 @@ export function stepParticles(
       let vz = (p.vel[j + 2] + (o.z - p.pos[j + 2]) * pull) * damp;
       p.heat[i] = hot * cool;
       if (t < 0.5)
-        for (const q of shocks) {
-          const ex = p.pos[j] - q.x;
-          const ey = p.pos[j + 1] - q.y;
+        for (const w of shocks) {
+          const ex = p.pos[j] - w.x;
+          const ey = p.pos[j + 1] - w.y;
           const d = Math.hypot(ex, ey) + 0.001;
-          if (d < q.from || d >= q.r) continue;
-          const push = q.power * Math.exp(-d / q.reach) * (0.25 + 1.05 * ((r * 5.7) % 1));
+          if (d < w.from || d >= w.r) continue;
+          const push = w.power * Math.exp(-d / w.reach) * (0.25 + 1.05 * ((r * 5.7) % 1));
           vx += ((ex - ey * 0.45) / d) * push;
           vy += ((ey + ex * 0.45) / d) * push;
           vz += (((r * 11.3) % 1) - 0.25) * push * 1.3;
@@ -245,13 +261,13 @@ export function stepParticles(
     const bad = Math.min(1, o.bad * t);
     const shade = mix(1, kind === KIND.dust ? 0.7 : v.lit[kind], t);
     out[w] = p.pos[j];
-    out[w + 1] = p.pos[j + 1];
-    out[w + 2] = p.pos[j + 2];
+    out[w + 1] = p.pos[j + 1] + ay;
+    out[w + 2] = p.pos[j + 2] + az;
     for (let k = 0; k < 3; k++) {
       const base = mix(mix(c.name[k], color[k], t), c.amber[k], amber);
       out[w + 3 + k] = mix(mix(base, 1, white), c.bad[k], bad);
     }
-    out[w + 6] = Math.min(1, (o.alpha + glow * 0.55) * shade) * v.appear;
+    out[w + 6] = Math.min(1, (o.alpha + glow * 0.55) * shade) * seen * v.appear;
     out[w + 7] = o.size * scale * (1 + glow * 0.6) * (0.75 + 0.5 * r);
     w += STRIDE;
   }

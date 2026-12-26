@@ -18,7 +18,7 @@ export function Console() {
       <dialog data-part="console" className={css.console} aria-label="Log" data-lenis-prevent>
         <div data-part="grip" className={css.head}>
           <p>
-            Log <span>simulated, sampled</span>
+            Log <span data-part="share">simulated, 1 in 16 requests shown</span>
           </p>
           <button type="button" data-part="follow" className={css.follow}>
             Live

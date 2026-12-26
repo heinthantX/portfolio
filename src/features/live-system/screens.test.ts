@@ -13,12 +13,13 @@ function setup({ small = false, reduced = false } = {}) {
   const rnd = mulberry32(5);
   const m = createModel(rnd);
   const v = createScene(m, rnd, { small, reduced });
+  Object.assign(v, { flowing: true, flow: 1, open: true });
   const said: Line[] = [];
   const actions = createActions(m, v, buildParticles(500, rnd), rnd, (line) => said.push(line));
   const run = (seconds: number) => {
     for (let t = 0; t < seconds; t += 1 / 60) {
       m.step(1 / 60);
-      actions.tick(1 / 60);
+      actions.tick(1 / 60, true);
       v.step(1 / 60);
     }
   };

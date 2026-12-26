@@ -8,6 +8,8 @@ export interface HeroLink {
   centre: number;
   /** how far the page has scrolled past the system, 0..1 of a screen */
   passed: number;
+  /** colour of the system's lowest layer, which pours into the stream (sRGB, 0..1) */
+  tint: readonly [number, number, number];
 }
 
 let hero: HeroLink | null = null;

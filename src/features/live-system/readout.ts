@@ -1,6 +1,7 @@
 import { rowNumber } from "./geometry";
 import type { Hit } from "./hit";
-import { type Model, queryMs } from "./model";
+import type { Req } from "./log";
+import type { Model } from "./model";
 import type { Trip } from "./requests";
 import { press, pressHint } from "./screens";
 import { roundTrip } from "./traffic";
@@ -14,27 +15,42 @@ export interface Row {
 
 /** The steps of the overview's trace. */
 export const SPANS = ["screen", "network", "checks", "handler", "sql"];
+/** What the app needs to draw the answer, ms. */
+const PAINT = 8;
 
-/** One step of the trace: its text, and its bar as shares of the whole. */
+/** One step of the trace: its name and text, and its bar as shares of the whole. */
 export interface Span {
+  name: string;
   value: string;
   start: number;
   width: number;
 }
 
-export function trace(m: Model): Span[] {
-  const sql = queryMs(m.indexed);
-  const times = [8, 28, 3, Math.max(11, m.p95 - 36 - sql * 1.5), sql];
-  // where the request stops, and what the trace says there
-  const stop = m.offline ? 1 : m.role === "viewer" ? 2 : times.length;
-  const word = m.offline ? "offline" : "403";
-  const total = times.slice(0, Math.max(stop + 1, 3)).reduce((a, b) => a + b, 0);
+/** The trace of one answered request: the same times its log line and its details show. */
+export function trace(m: Model, req: Req | null): Span[] {
+  const of = (...names: string[]) =>
+    (req?.spans ?? []).reduce((sum, s) => sum + (names.includes(s.name) ? s.ms : 0), 0);
+  const cached = !!req?.cached;
+  const times: [name: string, ms: number][] = [
+    ["screen", req ? PAINT : 0],
+    ["network", of("network")],
+    ["checks", of("gateway", "role check", "schema")],
+    // under load the wait for a free worker is the longer part
+    [of("queue") > of("handler") ? "queue" : "handler", of("queue", "handler")],
+    [cached ? "redis" : "sql", of("redis", "postgres")],
+  ];
+  const total = times.reduce((sum, [, ms]) => sum + ms, 0);
   let start = 0;
-  return times.map((t, i) => {
-    if (i > stop) return { value: "not run", start: 0, width: 0 };
-    const width = i === stop && m.offline ? 0 : Math.max(0.008, t / total);
-    const span = { value: i === stop ? word : `${Math.round(t)} ms`, start, width };
-    start += t / total;
+  return times.map(([name, ms], i) => {
+    if (m.offline) return { name, value: ["8 ms", "offline"][i] ?? "not run", start: 0, width: 0 };
+    if (!ms) return { name, value: req ? "not run" : "–", start: 0, width: 0 };
+    const span = {
+      name,
+      value: `${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms`,
+      start,
+      width: Math.max(0.008, ms / total),
+    };
+    start += ms / total;
     return span;
   });
 }
@@ -53,34 +69,49 @@ function checks(m: Model): Row[] {
   const viewer = m.role === "viewer";
   const bad = !viewer && m.now < m.badUntil;
   const limited = m.now < m.limitedUntil;
+  // the times of the newest order that got this far
+  const took = (name: string) => {
+    const ms = m.write?.spans.find((s) => s.name === name)?.ms;
+    return ms ? `  ${ms.toFixed(1)} ms` : "";
+  };
   return [
     { label: "POST /v1/orders", value: `as ${m.role}` },
     {
       label: "1  rate limit",
-      value: limited ? "10 pass, 4 get 429" : "pass",
+      value: limited ? "10 pass, 4 get 429" : `pass${took("gateway")}`,
       tone: limited ? "bad" : "good",
     },
-    { label: "2  role", value: viewer ? "403 refused" : "pass", tone: viewer ? "bad" : "good" },
+    {
+      label: "2  role",
+      value: viewer ? "403 refused" : `pass${took("role check")}`,
+      tone: viewer ? "bad" : "good",
+    },
     viewer
       ? { label: "3  schema", value: "not run" }
       : {
           label: "3  schema",
-          value: bad ? "422 qty: expected number" : "pass",
+          value: bad ? "422 qty: expected number" : `pass${took("schema")}`,
           tone: bad ? "bad" : "good",
         },
     viewer || bad
       ? { label: "handler", value: "not run" }
-      : { label: "handler", value: "201 created", tone: "good" },
+      : { label: "handler", value: `201 created${took("handler")}`, tone: "good" },
   ];
 }
 
 function pods(m: Model): Row[] {
-  const on = m.pods.flatMap((p, i) => (p.on ? [{ ...p, up: m.up(i) }] : []));
-  const busy = Math.min(100, Math.round(m.util * 100));
-  const rows = on.slice(0, on.length > 5 ? 4 : 5).map(({ id, ver, up }): Row => {
+  const on = m.pods.flatMap((p, i) => (p.on ? [{ ...p, i, up: m.up(i) }] : []));
+  const mean = m.seen.rps / Math.max(1, m.live().length);
+  const rows = on.slice(0, on.length > 5 ? 4 : 5).map(({ id, ver, up, i }): Row => {
     const label = `${id}  v1.4.${ver}`;
     if (!up) return { label, value: "ContainerCreating", tone: "wait" };
-    return { label, value: `Running  ${busy}% busy`, tone: m.util > 0.85 ? "bad" : "good" };
+    const rps = m.seen.pods[i] ?? 0;
+    const busy = Math.min(100, Math.round(m.util * 100 * (mean ? rps / mean : 1)));
+    return {
+      label,
+      value: `${Math.round(rps).toLocaleString("en")} req/s  ${busy}% busy`,
+      tone: m.util > 0.85 ? "bad" : "good",
+    };
   });
   if (on.length > 5)
     rows.push({ label: `+${on.length - 4} more`, value: `${m.live().length} ready` });
@@ -93,15 +124,17 @@ function plan(m: Model): Row[] {
         { label: "EXPLAIN ANALYZE", value: "" },
         { label: "Index Scan using orders_user_idx", value: "" },
         { label: "  index cond", value: "user_id = 42" },
-        { label: "  rows read", value: "12", tone: "good" },
-        { label: "  execution time", value: "3 ms", tone: "good" },
+        { label: "  rows read", value: "20", tone: "good" },
+        { label: "  execution time", value: `${m.listMs.toFixed(1)} ms`, tone: "good" },
       ]
     : [
         { label: "EXPLAIN ANALYZE", value: "" },
         { label: "Seq Scan on orders", value: "" },
-        { label: "  filter", value: "user_id = 42" },
-        { label: "  rows removed by filter", value: "999,988", tone: "bad" },
-        { label: "  execution time", value: "412 ms", tone: "bad" },
+        m.building
+          ? { label: "CREATE INDEX CONCURRENTLY", value: "building", tone: "wait" }
+          : { label: "  filter", value: "user_id = 42" },
+        { label: "  rows removed by filter", value: "999,980", tone: "bad" },
+        { label: "  execution time", value: `${m.listMs.toFixed(1)} ms`, tone: "bad" },
       ];
 }
 

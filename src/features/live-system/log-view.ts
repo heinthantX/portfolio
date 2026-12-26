@@ -2,6 +2,9 @@ import { type Filter, KEEP, type Line, passes, type Req } from "./log";
 import type { Model } from "./model";
 import { type Details, lineDetails, requestDetails } from "./traffic";
 
+/** The last letters of a pod's name: enough to tell which cube a line came from. */
+const tail = (who: string) => /^api-\w+-(\w+)$/.exec(who)?.[1] ?? "";
+
 /** Where the console is a sheet over the page and not docked beside the panel. */
 const SHEET = "(max-width: 767px), (max-height: 560px)";
 /** Lines shown while the console is closed. */
@@ -85,6 +88,7 @@ export function createLogView(m: Model, options: LogViewOptions) {
       cell("kind", kind),
       cell("text", line.text),
       cell("who", line.who),
+      cell("pod", tail(line.who)),
       cell("ms", ms),
     );
     return el;
@@ -296,6 +300,8 @@ export function createLogView(m: Model, options: LogViewOptions) {
   let quietLines: Line[] = [];
   function writeQuiet() {
     const newest = m.logs.at(-1);
+    for (const [i, row] of [...lines.children].entries())
+      row.toggleAttribute("data-traced", !!m.traced && quietLines[i]?.req === m.traced);
     if (!newest || newest.n === seen || aiming[1]()) return;
     seen = newest.n;
     const { status, text, ms, tone } = newest;
@@ -307,6 +313,8 @@ export function createLogView(m: Model, options: LogViewOptions) {
     );
     quietLines = m.logs.slice(-QUIET);
     lines.replaceChildren(...quietLines.map(button));
+    for (const [i, row] of [...lines.children].entries())
+      row.toggleAttribute("data-traced", !!m.traced && quietLines[i]?.req === m.traced);
   }
 
   return {

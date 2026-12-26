@@ -1,5 +1,6 @@
 import { KEEP, type Line, type Note, type Req, stamp } from "./log";
 import { clamp, ease, mix } from "./math";
+import { createMeter, type Reading } from "./meter";
 
 /**
  * The simulated system behind the home page: a small queueing model, so the numbers on screen
@@ -62,21 +63,19 @@ export interface Kept {
 export const queryMs = (indexed: boolean) => (indexed ? 3 : 412);
 
 /**
- * Load on `pods` pods at `rps` requests a second: share of busy workers, p95 latency and the
+ * Load on `pods` pods at `rps` requests a second: share of busy workers, the wait for one and the
  * share of requests that fail. Waiting time is Sakasegawa's approximation for an M/M/c queue.
  */
 export function load(rps: number, pods: number, indexed: boolean) {
-  // p95 is a request with the slowest query in it; the workers feel the average one
-  const slowest = APP_MS + queryMs(indexed);
   const service = APP_MS + mix(queryMs(true), queryMs(indexed), LIST_SHARE);
   const c = Math.max(1, pods) * CONC;
   const util = (rps * service) / 1000 / c;
   const q = Math.min(util, 0.985);
   const wait = (service * q ** (Math.sqrt(2 * (c + 1)) - 1)) / (c * (1 - q));
-  const p95 = 36 + slowest * 1.5 + 3 * wait;
   return {
     util,
-    p95: util > 1 ? Math.min(3000, p95 * (1 + (util - 1) * 2)) : p95,
+    /** ms a request waits for a free worker, on average */
+    wait: util > 1 ? Math.min(1200, wait * (1 + (util - 1) * 2)) : wait,
     failed: util > 1 ? (1 - 1 / util) * 100 : 0,
   };
 }
@@ -87,6 +86,13 @@ export type Model = ReturnType<typeof createModel>;
 const SAFE = "bcdfghjklmnpqrstvwxz2456789";
 /** Seconds until a pod is ready: started again after a kill, by the autoscaler, or by hand. */
 const RESTART = 2.4;
+/** Seconds until the new pod of a rollout is ready, and until one is replaced where it stands. */
+const SURGE = 0.7;
+const IN_PLACE = 0.42;
+/** Seconds Postgres needs to build the index, while the table stays open for reads and writes. */
+const BUILD = 2.4;
+const CREATE = "CREATE INDEX CONCURRENTLY orders_user_idx ON orders (user_id, created_at DESC)";
+const DROP = "DROP INDEX CONCURRENTLY orders_user_idx";
 
 export function createModel(
   rnd: () => number,
@@ -111,12 +117,18 @@ export function createModel(
   ];
   let scaleAt = 0;
   let shrinkAt = 0;
-  let rollout: { at: number; pod: number }[] = [];
+  /** pods of the old version still to replace, and the pair that changes places right now */
+  let rollout: number[] = [];
+  let swap: { old: number; fresh: number; at: number } | null = null;
   /** cluster events still to come */
   let events: { at: number; pod: number; id: string; text: string; facts: Line["facts"] }[] = [];
   const logs: Line[] = [];
   let written = 0;
   let lastOrder = 1041;
+  const meter = createMeter();
+  /** the traffic without its waves, and the wave on it: people do not click in step */
+  let base = CALM_RPS;
+  let wave = 0;
 
   const m = {
     now: 0,
@@ -124,16 +136,32 @@ export function createModel(
     orders,
     /** the last `KEEP` lines, newest last */
     logs,
+    /** what the traffic settles at, and what arrives right now */
     rps: CALM_RPS,
+    rate: CALM_RPS,
+    /** read from the answered requests a few times a second */
+    seen: { rps: 0, p95: 0, failed: 0, pods: [] } as Reading,
+    /** what the last list of orders took in the database, ms */
+    listMs: 3,
+    /** the index is being built until this time; 0 when it is not */
+    building: 0,
+    /** the newest answer to an order, for the checks of the API tab */
+    write: null as Req | null,
+    /** screens that load their orders again, because one of them was just placed */
+    refresh: [] as number[],
+    /** the order each screen placed last, 0 for none */
+    newest: [0, 0],
+    /** the request the trace shows */
+    traced: null as Req | null,
     offline: false,
     role: "editor" as Role,
     indexed: true,
     ver: 2,
     /** oldest first */
     outbox: [] as Kept[],
-    p95: 60,
-    failed: 0,
     util: 0,
+    /** ms a request waits for a free worker */
+    wait: 0,
     /** the schema ring shows its refusal, and the rate limit its overflow, until these times */
     badUntil: 0,
     limitedUntil: 0,
@@ -158,8 +186,31 @@ export function createModel(
       return live.length ? live[Math.floor(rnd() * live.length)] : -1;
     },
     spiking: () => m.rps > 100,
+    /** How many requests came in during the last `dt` seconds. Random, as arrivals are. */
+    arrivals(dt: number) {
+      if (m.offline) return 0;
+      const mean = m.rate * dt;
+      const limit = Math.exp(-mean);
+      let n = 0;
+      for (let p = rnd(); p > limit; p *= rnd()) n++;
+      return n;
+    },
+    /** Of so many requests one is drawn as a dot and written to the log. */
+    oneIn: () => (m.spiking() ? 180 : 16),
+    /** An answer left the server: the numbers on screen are made of these. */
+    count: (ms: number, status: number, pod: number) => meter.add(m.now, ms, status < 300, pod),
+    measure() {
+      m.seen = meter.read(m.now);
+    },
+    /** Nothing has run yet: no load, no numbers. The traffic then grows from nothing. */
+    forget() {
+      meter.reset();
+      base = 0;
+      Object.assign(m, { rate: 0, util: 0, overload: 0, wait: 0, traced: null });
+      m.measure();
+    },
 
-    /** Advances time. `running` is false while the system is not on screen: no load, no scaling. */
+    /** Advances time. `running` is false while there is no traffic: no load, no scaling. */
     step(dt: number, running = true) {
       m.now += dt;
       for (const p of pods) {
@@ -167,12 +218,16 @@ export function createModel(
         p.deadUntil = 0;
         p.readyAt = m.now;
       }
-      while (rollout.length && m.now >= rollout[0].at) {
-        const { pod } = rollout[0];
-        rollout.shift();
-        if (!pods[pod].on) continue;
-        roll(pod);
-        onRolled(pod);
+      if (m.building && m.now >= m.building) {
+        m.building = 0;
+        m.indexed = true;
+        m.log({
+          source: "db",
+          who: "postgres",
+          text: `LOG duration: ${(BUILD * 1000 + rnd() * 90).toFixed(1)} ms  ${CREATE}`,
+          tone: "ok",
+          code: [["statement", CREATE]],
+        });
       }
       const due = events.filter((e) => e.at <= m.now);
       if (due.length) {
@@ -181,16 +236,16 @@ export function createModel(
         for (const { pod, id, text, facts } of due.sort((a, b) => a.at - b.at))
           if (pods[pod].on && pods[pod].id === id) kube(`pod/${id}`, text, facts);
       }
+      stepRollout();
       if (!running) return;
-      const viewer = m.role === "viewer";
-      const now = load(m.offline ? 0 : m.rps, m.live().length, m.indexed);
+      base = mix(base, m.rps, ease(dt, 1.8));
+      const swing = m.spiking() ? 0.09 : 0.2;
+      wave += -wave * dt * 0.35 + swing * Math.sqrt(dt * 0.7) * (rnd() + rnd() + rnd() - 1.5) * 2;
+      m.rate = base * clamp(1 + wave, 0.45, 1.7);
+      const now = load(m.offline ? 0 : m.rate, m.live().length, m.indexed);
       m.util = now.util;
       m.overload = now.failed;
-      m.p95 = mix(m.p95, now.p95, ease(dt, 3.7));
-      // a viewer may read, but every order is refused
-      const failed = 100 - (100 - now.failed) * (viewer ? 1 - WRITE_SHARE : 1);
-      m.failed = m.offline ? 0 : mix(m.failed, failed, ease(dt, 5));
-      if (m.failed < 0.05) m.failed = 0;
+      m.wait = mix(m.wait, now.wait, ease(dt, 3.7));
       autoscale();
     },
 
@@ -239,11 +294,15 @@ export function createModel(
       place(i, 0.7);
       shrinkAt = m.now + 7; // give it a moment before the autoscaler takes it back
     },
-    /** Rolls a new version out one pod at a time. A newer rollout replaces one still running. */
+    /**
+     * Rolls a new version out one pod at a time: the new pod starts beside the old one, which stops
+     * once the new one is ready. A newer rollout replaces one still running.
+     */
     ship() {
       m.ver++;
       hash = letters(9);
-      rollout = m.live().map((pod, k) => ({ at: m.now + k * 0.42, pod }));
+      rollout = pods.flatMap((p, i) => (p.on ? [i] : []));
+      swap = null;
       kube("deployment/api", `ScalingReplicaSet  Scaled up replica set api-${hash} to 1`, [
         ["image", `api:1.4.${m.ver}`],
         ["strategy", "RollingUpdate, maxUnavailable 0, maxSurge 1"],
@@ -263,24 +322,22 @@ export function createModel(
       );
     },
     toggleIndex() {
-      m.indexed = !m.indexed;
-      const sql = m.indexed
-        ? "CREATE INDEX CONCURRENTLY orders_user_idx ON orders (user_id, created_at DESC)"
-        : "DROP INDEX CONCURRENTLY orders_user_idx";
-      m.log({
-        source: "db",
-        who: "postgres",
-        text: `LOG statement: ${sql}`,
-        tone: m.indexed ? "ok" : "warn",
-        code: [["statement", sql]],
-      });
+      // it is dropped at once, but takes a moment to build, and a build can be stopped
+      const text = m.building
+        ? "ERROR: canceling statement due to user request"
+        : `LOG statement: ${m.indexed ? DROP : CREATE}`;
+      const sql = m.indexed ? DROP : CREATE;
+      m.building = m.indexed || m.building ? 0 : m.now + BUILD;
+      m.indexed = false;
+      const tone = m.building ? "ok" : "warn";
+      m.log({ source: "db", who: "postgres", text, tone, code: [["statement", sql]] });
     },
     toggleSpike() {
       m.rps = m.spiking() ? CALM_RPS : SPIKE_RPS;
       m.log({
         source: "api",
         who: "gateway",
-        text: `traffic is now ${m.rps.toLocaleString("en")} req/s`,
+        text: `traffic is going to ${m.rps.toLocaleString("en")} req/s`,
         tone: m.spiking() ? "warn" : "ok",
       });
     },
@@ -316,17 +373,42 @@ export function createModel(
     Object.assign(p, { id: newId(), on: true, deadUntil: 0, readyAt: m.now + ready, ver: m.ver });
     born(i, ready);
   }
-  /** Swaps a running pod for one of the new version, which was started and checked before. */
-  function roll(i: number) {
-    const p = pods[i];
-    const old = p.id;
-    Object.assign(p, { id: newId(), ver: m.ver });
-    kube(`pod/${p.id}`, "Ready  Readiness probe passed, takes traffic", [
-      ["image", `api:1.4.${m.ver}`],
-    ]);
-    kube(`pod/${old}`, "Killing  Stopping container api", [["reason", "replaced by the rollout"]]);
-    if (!rollout.length) kube("deployment/api", 'deployment "api" successfully rolled out');
+  /** One step of a rollout: a new pod beside an old one, then the old one goes. */
+  function stepRollout() {
+    if (swap) {
+      const { old, fresh, at } = swap;
+      if (m.now < at) return;
+      if (!pods[fresh].on) rollout.unshift(old);
+      else if (!m.up(fresh)) return;
+      else if (old !== fresh && pods[old].on) {
+        pods[old].on = false;
+        gone(pods[old].id);
+      }
+      swap = null;
+      if (!rollout.length) kube("deployment/api", 'deployment "api" successfully rolled out');
+    }
+    // a pod that was removed, or killed and started again since, has nothing left to replace
+    let old = rollout.shift();
+    while (old !== undefined && (!pods[old].on || pods[old].ver === m.ver)) old = rollout.shift();
+    if (old === undefined) return;
+    shrinkAt = Math.max(shrinkAt, m.now + 2);
+    const free = pods.findIndex((p) => !p.on);
+    if (free >= 0) place(free, SURGE);
+    else {
+      // a full cluster has no room for one more
+      const before = pods[old].id;
+      Object.assign(pods[old], { id: newId(), ver: m.ver });
+      kube(`pod/${pods[old].id}`, "Ready  Readiness probe passed, takes traffic", [
+        ["image", `api:1.4.${m.ver}`],
+      ]);
+      gone(before);
+    }
+    const fresh = free >= 0 ? free : old;
+    swap = { old, fresh, at: m.now + (free >= 0 ? SURGE : IN_PLACE) };
+    onRolled(fresh);
   }
+  const gone = (id: string) =>
+    kube(`pod/${id}`, "Killing  Stopping container api", [["reason", "replaced by the rollout"]]);
   kube("deployment/api", `Available  ${MIN_PODS} of ${MIN_PODS} pods ready`);
 
   /** Every 1.3 s: up by at most 3 pods, down one at a time once the load has stayed low. */
@@ -334,7 +416,9 @@ export function createModel(
     if (m.now < scaleAt) return;
     scaleAt = m.now + 1.3;
     let n = m.scheduled();
-    const want = clamp(Math.ceil((n * m.util) / TARGET_UTIL), MIN_PODS, MAX_PODS);
+    // like the real one, it lets 10% over or under the target pass
+    const off = m.util / TARGET_UTIL;
+    const want = Math.abs(off - 1) < 0.1 ? n : clamp(Math.ceil(n * off), MIN_PODS, MAX_PODS);
     if (want > n) {
       const to = Math.min(want, n + 3);
       shrinkAt = m.now + 5;

@@ -1,13 +1,13 @@
 ---
 feature: live-system-log
-status: verified 2026-12-24
+status: verified 2026-12-27
 touches: src/features/live-system/log.ts, src/features/live-system/traffic.ts, src/features/live-system/log-view.ts, src/features/live-system/Console.tsx, e2e/log.spec.ts
 parts: live-system.md
-updated: 2026-12-24
+updated: 2026-12-27
 ---
 # Requests and log of the live system
 
-Every dot in the hero is a request with a path, a pod, a status and a duration, and every request writes a log line. All of it is simulated, and the page says so. Decision: `docs/design/DECISIONS.md` D28.
+Every dot in the hero is a request with a path, a pod, a status and a duration, and every one writes a log line. They are 1 in 16 of the simulated requests (1 in 180 in a spike); the others are only counted. All of it is simulated, and the page says so. Decision: `docs/design/DECISIONS.md` D28.
 
 ## Rows
 | Input | Result |
@@ -25,9 +25,10 @@ Every dot in the hero is a request with a path, a pod, a status and a duration, 
 | `Esc` | Closes the log; the focus goes back to where it was opened |
 
 ## State
-- **Log:** `log.ts` keeps the last 200 lines. A request writes one line, when its answer leaves the server. The scene draws a part of the traffic, so the log says "sampled".
+- **Log:** `log.ts` keeps the last 200 lines. A request writes one line, when its answer leaves the server. The header says which share is shown.
 - **Request:** `traffic.ts` gives it a path, a pod, a body and a duration. A cache hit turns back at Redis and never reaches the database.
 - **Console:** closed it shows four quiet lines (one on phones). Open it is docked under the system on a wide window, and a sheet from the bottom on phones and windows under 560 px high.
+- **Trace:** the overview's bars show one real request from the log, whose line is white and whose dot has a halo. It changes at most every 1.2 s, and stays 3.5 s on an order of the visitor.
 - **Filters:** All, Errors, API, Kubernetes, Postgres.
 
 ## Rules

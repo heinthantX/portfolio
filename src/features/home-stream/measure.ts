@@ -51,11 +51,18 @@ export function measureLayout(vw: number, vh: number): WaveLayout | null {
   // controls sit there, from just above the hero's end
   const yStart = docRect(hero).b - (vw < 768 ? 0.02 : 0.2) * vh;
 
+  /** where the text of an element is: its own box can be much wider */
+  const textRect = (el: Element): Box | null => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const r = range.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return null;
+    return { l: r.left, r: r.right, t: r.top + sy, b: r.bottom + sy };
+  };
   const text: Box[] = [];
   for (const el of main.querySelectorAll(TEXT)) {
-    if (hero.contains(el)) continue;
-    const r = docRect(el);
-    if (r.r - r.l > 0 && r.b - r.t > 0 && r.b > yStart) text.push(r);
+    const r = hero.contains(el) ? null : textRect(el);
+    if (r && r.b > yStart) text.push(r);
   }
 
   // each section's heading block (eyebrow + title), by the extent of its text, not its box
@@ -65,11 +72,8 @@ export function measureLayout(vw: number, vh: number): WaveLayout | null {
     if (!block) continue;
     let box: Box | null = null;
     for (const child of block.children) {
-      const range = document.createRange();
-      range.selectNodeContents(child);
-      const r = range.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) continue;
-      const b = { l: r.left, r: r.right, t: r.top + sy, b: r.bottom + sy };
+      const b = textRect(child);
+      if (!b) continue;
       box = box
         ? {
             l: Math.min(box.l, b.l),

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   assign,
   CH,
+  coverAt,
   createWave,
   flowAttributes,
   headWeight,
@@ -12,6 +13,7 @@ import {
   sectionRegimes,
   stepWave,
   table,
+  textMask,
   type WaveLayout,
 } from "./waveDriver";
 
@@ -147,12 +149,21 @@ describe("stepWave", () => {
     expect(Math.abs(x2 - x0)).toBeGreaterThan(1);
   });
 
-  it("marks rows that cross text, with the text's x range", () => {
-    const st = run(homeLayout(), 4700, 0.1);
-    const on = table.at(st, table.text, rowOf(4700, 5040));
-    expect(on[2]).toBe(1);
-    expect([on[0], on[1]]).toEqual([120, 700]);
-    expect(table.at(st, table.text, rowOf(4700, 5400))[2]).toBe(0);
+  it("covers the text only: a gap between two columns stays open, and no edge is hard", () => {
+    const L = homeLayout();
+    L.text = [
+      { l: 120, r: 600, t: 5000, b: 5200 },
+      { l: 800, r: 1300, t: 4900, b: 5200 },
+    ];
+    const mask = textMask(L);
+    const cover = (x: number, y: number) => coverAt(mask, W, x, y);
+    expect(cover(300, 5100)).toBeCloseTo(1);
+    expect(cover(1000, 5100)).toBeCloseTo(1);
+    expect(cover(700, 5100)).toBeLessThan(0.05);
+    expect(cover(300, 5400)).toBe(0);
+    // walking off a block, one step never changes much
+    for (let y = 5150; y < 5300; y += 4)
+      expect(Math.abs(cover(300, y + 4) - cover(300, y))).toBeLessThan(0.13);
   });
 
   it("funnels every channel to the endpoint", () => {

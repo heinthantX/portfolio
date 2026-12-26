@@ -24,13 +24,14 @@ void main() {
 }`;
 const POINT_FRAG = `
 precision mediump float;
+uniform float edge;
 varying vec4 v;
 varying float halo;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
   if (d > 1.0) discard;
   float g = mix(smoothstep(1.0, 0.35, d), pow(1.0 - d, 2.2), halo);
-  gl_FragColor = vec4(v.rgb, v.a * g);
+  gl_FragColor = vec4(v.rgb, v.a * g * smoothstep(0.0, edge, gl_FragCoord.y));
 }`;
 const LINE_VERT = `
 attribute vec3 p;
@@ -46,8 +47,9 @@ void main() {
 }`;
 const LINE_FRAG = `
 precision mediump float;
+uniform float edge;
 varying vec4 v;
-void main() { gl_FragColor = v; }`;
+void main() { gl_FragColor = vec4(v.rgb, v.a * smoothstep(0.0, edge, gl_FragCoord.y)); }`;
 
 /** Points or lines written this frame: `n` of them at the start of `data`. */
 export interface Batch {
@@ -83,11 +85,11 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
     const uniform = (name: string) => gl.getUniformLocation(program, name);
-    const u = { m: uniform("m"), o: uniform("o"), k: uniform("k") };
+    const u = { m: uniform("m"), o: uniform("o"), k: uniform("k"), edge: uniform("edge") };
     const slots = attributes.map(([name]) => gl.getAttribLocation(program, name));
     const buffers = new Map<Float32Array, WebGLBuffer>();
     return {
-      draw({ data, n }: Batch, mode: number, vertices: number, cam: Camera) {
+      draw({ data, n }: Batch, mode: number, vertices: number, cam: Camera, edge: number) {
         if (!n) return;
         let buffer = buffers.get(data);
         // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
@@ -107,6 +109,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.uniformMatrix4fv(u.m, false, cam.mat);
         gl.uniform2f(u.o, cam.ox, cam.oy);
         if (u.k) gl.uniform1f(u.k, canvas.height / (2 * TAN));
+        // never 0: smoothstep needs two different edges
+        gl.uniform1f(u.edge, Math.max(0.01, edge * canvas.height));
         gl.drawArrays(mode, 0, n * vertices);
       },
       free() {
@@ -159,7 +163,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
     },
-    draw(cam: Camera, points: Batch[], lines: Batch, light: boolean) {
+    /** `edge` is the share of the canvas, from its lower side, over which the picture fades out. */
+    draw(cam: Camera, points: Batch[], lines: Batch, light: boolean, edge: number) {
       if (lost) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
@@ -171,8 +176,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         gl.ONE,
         gl.ONE_MINUS_SRC_ALPHA,
       );
-      passes.lines?.draw(lines, gl.LINES, 2, cam);
-      for (const batch of points) passes.points?.draw(batch, gl.POINTS, 1, cam);
+      passes.lines?.draw(lines, gl.LINES, 2, cam, edge);
+      for (const batch of points) passes.points?.draw(batch, gl.POINTS, 1, cam, edge);
     },
     destroy() {
       canvas.removeEventListener("webglcontextlost", onLost);

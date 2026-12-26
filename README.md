@@ -12,7 +12,7 @@ pnpm dev            # http://localhost:3000
 docker compose up   # production build (standalone, non-root, healthcheck)
 ```
 
-Demo: [`public/media/demo.mp4`](public/media/demo.mp4) (29 s walkthrough; regenerate with `BASE_URL=… node scripts/demo-video.mjs`).
+Demo: [`public/media/demo.mp4`](public/media/demo.mp4) (40 s walkthrough; regenerate with `BASE_URL=… node scripts/demo-video.mjs`).
 
 ## Deploy
 

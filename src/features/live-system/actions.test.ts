@@ -16,13 +16,14 @@ function setup({ small = false, reduced = false } = {}) {
   const rnd = mulberry32(11);
   const m = createModel(rnd);
   const v = createScene(m, rnd, { small, reduced });
+  Object.assign(v, { flowing: true, flow: 1, open: true });
   const said: Line[] = [];
   const p = buildParticles(2000, rnd);
   const actions = createActions(m, v, p, rnd, (line) => said.push(line));
   const run = (seconds: number) => {
     for (let t = 0; t < seconds; t += 1 / 60) {
-      m.step(1 / 60);
-      actions.tick(1 / 60);
+      m.step(1 / 60, v.open);
+      actions.tick(1 / 60, true);
       v.step(1 / 60);
     }
   };
@@ -186,7 +187,7 @@ describe("the log", () => {
       run(1 / 60);
       for (const q of v.trips) if (q.req?.cached) for (const e of q.events) events.add(e.kind);
     }
-    expect([...events].sort()).toEqual(["done", "pod", "ring"]);
+    expect([...events].sort()).toEqual(["answer", "done", "pod", "ring"]);
     const [line] = api(m, { cached: true });
     expect(line.text).toContain("cache=HIT");
     expect(requestDetails(line.req as Req).spans.at(-1)?.name).toBe("redis");
@@ -336,22 +337,157 @@ describe("findTrip", () => {
 });
 
 describe("trace", () => {
-  it("adds up to the whole request", () => {
-    const { m } = setup();
-    const spans = trace(m);
+  const answered = () => {
+    const s = setup();
+    s.run(6);
+    const req = s.m.logs.findLast((l) => l.status === 200 && !l.req?.cached)?.req as Req;
+    return { ...s, req };
+  };
+
+  it("adds up to the whole request, with the times its log line has", () => {
+    const { m, req } = answered();
+    const spans = trace(m, req);
     expect(spans.reduce((sum, s) => sum + s.width, 0)).toBeCloseTo(1, 1);
-    expect(spans.at(-1)?.value).toBe("3 ms");
+    expect(spans.map((s) => s.name)).toEqual(["screen", "network", "checks", "handler", "sql"]);
+    const server = req.spans.slice(1).reduce((sum, s) => sum + s.ms, 0);
+    expect(Math.round(server)).toBe(req.ms);
   });
 
   it("stops where the request stops", () => {
-    const { m } = setup();
-    m.setRole("viewer");
+    const { m, run, actions } = setup();
+    actions.run.viewer();
+    actions.run.order();
+    run(3);
+    const refused = m.logs.findLast((l) => l.status === 403)?.req as Req;
     expect(
-      trace(m)
+      trace(m, refused)
         .map((s) => s.value)
-        .slice(2),
-    ).toEqual(["403", "not run", "not run"]);
+        .slice(3),
+    ).toEqual(["not run", "not run"]);
+    expect(trace(m, null)[1].value).toBe("–");
     m.toggleOffline();
-    expect(trace(m)[1].value).toBe("offline");
+    expect(trace(m, refused)[1].value).toBe("offline");
   });
+});
+
+describe("numbers", () => {
+  it("are the ones of the log: every line is counted, and one request in so many has a line", () => {
+    const { m, run } = setup();
+    run(4);
+    const from = m.logs.at(-1)?.n ?? 0;
+    let asked = 0;
+    for (let i = 0; i < 60; i++) {
+      run(0.5);
+      m.measure();
+      asked += m.seen.rps * 0.5;
+      expect(m.seen.p95).toBeGreaterThan(5);
+      expect(m.seen.p95).toBeLessThan(60);
+      expect(m.seen.failed).toBe(0);
+      const pods = m.seen.pods.reduce((a, b) => a + b, 0);
+      expect(pods).toBeCloseTo(m.seen.rps, 5);
+    }
+    const lines = m.logs.filter((l) => l.n > from && l.source === "api" && l.status).length;
+    expect((lines * m.oneIn()) / asked).toBeGreaterThan(0.75);
+    expect((lines * m.oneIn()) / asked).toBeLessThan(1.25);
+  });
+
+  it("show failures when there are any, and nothing while there is no traffic", () => {
+    const { m, run, actions } = setup();
+    actions.run.viewer();
+    run(6);
+    m.measure();
+    // new orders are 15% of the traffic
+    expect(m.seen.failed).toBeGreaterThan(5);
+    expect(m.seen.failed).toBeLessThan(30);
+    actions.run.offline();
+    run(8);
+    m.measure();
+    expect(m.seen).toMatchObject({ rps: 0, p95: 0, failed: 0 });
+  });
+});
+
+describe("a system that was just built", () => {
+  const built = (options = {}, prepare = (_: ReturnType<typeof setup>) => {}) => {
+    const s = setup(options);
+    prepare(s);
+    s.actions.close();
+    s.v.trips.length = 0;
+    const from = s.m.logs.at(-1)?.n ?? 0;
+    const lines = () => s.m.logs.filter((l) => l.n > from && l.source === "api");
+    return { ...s, lines };
+  };
+
+  it("sends one order through every layer, and the traffic follows it", () => {
+    const { m, v, actions, run, lines } = built();
+    run(1);
+    expect([v.trips.length, m.rate]).toEqual([0, 0]);
+    actions.open();
+    expect(v.open).toBe(false);
+    expect(v.lead?.req?.path).toBe("/v1/orders");
+    while (!v.open) {
+      run(0.05);
+      if (!v.open) expect(v.trips).toHaveLength(1);
+    }
+    expect(v.lead?.t).toBeGreaterThan(1);
+    run(5);
+    expect(v.lead).toBeNull();
+    expect(lines()[0].status).toBe(201);
+    expect(lines().length).toBeGreaterThan(4);
+    m.measure();
+    expect(m.seen.rps).toBeGreaterThan(15);
+  });
+
+  it.each([
+    ["offline", (s: ReturnType<typeof setup>) => s.actions.run.offline()],
+    ["with one layer open", (s: ReturnType<typeof setup>) => Object.assign(s.v, { focus: 3 })],
+  ])("starts without that order %s", (_, prepare) => {
+    const { v, actions } = built({}, prepare);
+    actions.open();
+    expect([v.open, v.lead]).toEqual([true, null]);
+  });
+
+  it("starts at once with reduced motion, and has an answer to show", () => {
+    const { v, actions, lines } = built({ reduced: true });
+    actions.open();
+    expect([v.open, v.lead]).toEqual([true, null]);
+    expect(lines()[0].status).toBe(201);
+  });
+
+  it("starts the traffic also when the first order is cut short", () => {
+    const { v, actions, run } = built();
+    actions.open();
+    run(0.3);
+    v.flowing = false;
+    run(1);
+    expect([v.open, v.lead]).toEqual([true, null]);
+  });
+});
+
+it("an app loads its orders again after it placed one", () => {
+  const { m, run, actions, last } = setup();
+  actions.run.order();
+  run(7);
+  const at = m.logs.findIndex((l) => l.status === 201 && l.req?.own);
+  const { screen } = m.logs[at].req as Req;
+  const after = m.logs.slice(at + 1).filter((l) => l.req?.screen === screen && l.status);
+  expect(last().state).toBe("confirmed");
+  expect(after.some((l) => l.req?.query === "list")).toBe(true);
+});
+
+it("a rollout loses no request, and none is served by a pod that is gone", () => {
+  const { m, run, actions } = setup();
+  for (let k = 0; k < 3; k++) {
+    const from = m.logs.at(-1)?.n ?? 0;
+    actions.run.ship();
+    run(6);
+    const lines = m.logs.filter((l) => l.n > from);
+    expect(lines.filter((l) => l.source === "api" && l.tone === "bad")).toEqual([]);
+    for (const [i, l] of lines.entries()) {
+      if (!l.text.startsWith("Killing")) continue;
+      const pod = l.who.replace("pod/", "");
+      const late = lines.slice(i + 1).filter((q) => q.who === pod);
+      // it finishes what it was working on, and gets nothing new
+      expect(late.length).toBeLessThanOrEqual(3);
+    }
+  }
 });

@@ -6,12 +6,14 @@ import { type Box, createCamera, nameSpace, pointScale, shotFor } from "./camera
 import { LINE, MAX_LINES, maxExtras, writeExtras, writeLinks } from "./extras";
 import { buildParticles, Y } from "./geometry";
 import { findPart, findTrip } from "./hit";
+import { pageOf } from "./leave-link";
 import { createLogView } from "./log-view";
 import { clamp, ease, mix, smooth, type Vec } from "./math";
 import { createModel, type Role } from "./model";
 import { nameTargets } from "./name";
 import { DARK, LIGHT } from "./palette";
 import { STRIDE, stepParticles, tossPod } from "./particles";
+import { createBuild } from "./pieces";
 import { describe, readout, stage as stageOf, trace } from "./readout";
 import { createRenderer } from "./renderer";
 import { posAt } from "./requests";
@@ -53,6 +55,8 @@ export interface EngineOptions {
   onUi: (ui: Ui) => void;
   /** scrolls the page smoothly to a place */
   glide: (y: number) => void;
+  /** opens another page of this site */
+  go: (href: string) => void;
   /** what the stream below the hero reads */
   link: HeroLink;
 }
@@ -63,12 +67,15 @@ export type Engine = NonNullable<ReturnType<typeof createEngine>>;
 const NARROW = "(max-width: 767px) and (aspect-ratio <= 3/2)";
 /** Average frame time (ms) over which the scene drops to half the particles. */
 const SLOW = 24;
+/** ms a page switch waits at most for the system to come apart, and for the page before it is rebuilt. */
+const LEAVE_MAX = 900;
+const PAGE_MAX = 4000;
 
 /**
  * Runs the hero: the name in particles, the simulated system it turns into, and everything the
  * visitor can do to both. Null without WebGL. Safe to create again on the same canvas.
  */
-export function createEngine({ root, onUi, glide, link }: EngineOptions) {
+export function createEngine({ root, onUi, glide, go, link }: EngineOptions) {
   const part = <T extends HTMLElement = HTMLElement>(name: string) => {
     const el = root.querySelector<T>(`[data-part="${name}"]`);
     if (!el) throw new Error(`live system: no part "${name}"`);
@@ -112,6 +119,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
   const v = createScene(m, rnd, { small, reduced });
   const particles = buildParticles(small ? 8600 : 19000, rnd);
   const cam = createCamera();
+  const build = createBuild(particles.pieces);
   const swarm = { data: new Float32Array(particles.n * STRIDE), n: 0 };
   const extras = { data: new Float32Array(maxExtras(small) * STRIDE), n: 0 };
   const links = { data: new Float32Array(MAX_LINES * LINE), n: 0 };
@@ -121,7 +129,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
   const publish = (change: Partial<Ui> = {}) => {
     Object.assign(state, change, {
       offline: m.offline,
-      indexed: m.indexed,
+      indexed: m.indexed || m.building > 0,
       spiking: m.spiking(),
       role: m.role,
     });
@@ -134,9 +142,14 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
     target: EventTarget,
     names: K[],
     fn: (e: WindowEventMap[K]) => void,
+    capture = false,
   ) => {
     for (const name of names)
-      target.addEventListener(name, fn as EventListener, { signal: stop.signal, passive: false });
+      target.addEventListener(name, fn as EventListener, {
+        signal: stop.signal,
+        passive: false,
+        capture,
+      });
   };
 
   const view = createLogView(m, {
@@ -312,6 +325,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
 
   /* ---------- controls ---------- */
   function setTab(tab: number, byTour = false) {
+    if (tab !== state.tab) requestAnimationFrame(() => mount(true));
     v.focus = tab;
     statsIn = 0;
     stale = true;
@@ -375,6 +389,12 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
     tour.done = 0;
     setTab(TOUR[tour.step].tab, true);
   }
+  /** Out of sight, the hero goes back to the whole system, so that is what a visitor returns to. */
+  function backToSystem() {
+    if (!state.tab) return;
+    Object.assign(tour, { step: 0, t: 0, done: 0 });
+    setTab(0, true);
+  }
   function toggleTour() {
     Object.assign(tour, { step: 0, t: 0, done: 0 });
     state.touring = !state.touring;
@@ -431,6 +451,107 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
     e.preventDefault();
   });
 
+  /* ---------- the panel is built from pieces too ---------- */
+  /** everything stands: false while it is taken apart, and before it was built */
+  let standing = false;
+  let leaving = false;
+  let lastShown = 0;
+  let moves: Animation[] = [];
+  /** The parts of the panel, from top to bottom. */
+  const bits = (viewOnly: boolean) => {
+    const parts = (at: Element | null, selector: string) => [
+      ...(at?.querySelectorAll<HTMLElement>(selector) ?? []),
+    ];
+    const open = panel.querySelector('[role="tabpanel"][data-on]');
+    const inView = parts(open, "h2, p, li, [data-slot=button]");
+    if (viewOnly) return [...inView, part("read")];
+    const head = parts(panel, "dl > div, [role=tab]");
+    const foot = parts(panel, '[aria-live], [data-part="span"], [data-part="traced"]');
+    return [...head, ...inView, ...foot, part("read"), quiet];
+  };
+  /** Lowers the panel's parts into place one by one, the lowest first, or lifts them off again. */
+  function mount(viewOnly = false, off = false) {
+    if (reduced) return;
+    if (!viewOnly) for (const a of moves) a.cancel();
+    moves = viewOnly ? moves.filter((a) => a.playState !== "finished") : [];
+    const list = bits(viewOnly).filter((el) => el.getClientRects().length);
+    const up = { translate: "0 -44px", opacity: 0 };
+    for (const [i, el] of list.entries()) {
+      const turn = off ? i : list.length - 1 - i;
+      const a = el.animate(off ? [{}, up] : [up, {}], {
+        duration: off ? 240 : viewOnly ? 380 : 520,
+        delay: turn * (off ? 8 : viewOnly ? 22 : 48),
+        easing: off ? "cubic-bezier(0.5, 0, 0.9, 0.5)" : "cubic-bezier(0.2, 1.15, 0.35, 1)",
+        fill: off ? "both" : "backwards",
+      });
+      moves.push(a);
+    }
+  }
+  /** Builds when the visitor is on the way in, and takes apart on the way out. */
+  function stepBuild(dt: number, shown: number) {
+    if (reduced) {
+      build.settle();
+      standing = true;
+      return;
+    }
+    const was = standing;
+    if (shown >= 0.985 || (shown > 0.6 && shown > lastShown)) standing = true;
+    else if (shown < lastShown) standing = false;
+    if (leaving) standing = false;
+    lastShown = shown;
+    if (standing !== was) mount(false, !standing);
+    build.step(dt, standing, v.focus);
+  }
+
+  /** Runs the traffic of a system that stands, after its first order. */
+  let onScreen = false;
+  function stepTraffic(dt: number) {
+    const shown = v.s > 0.9 && v.out < 0.5;
+    if (shown && !onScreen) actions.close();
+    onScreen = shown;
+    const whole = shown && standing && build.done(v.focus);
+    v.flowing = whole;
+    if (whole && !v.open && !v.lead) actions.open();
+    m.step(dt, shown && v.open);
+    if (shown) actions.tick(dt, whole);
+    if (whole && v.open && state.touring && v.s > 0.97) runTour(dt);
+  }
+
+  /* ---------- a link to another page: the system comes apart first ---------- */
+  let nextPage = "";
+  let leaveTimer = 0;
+  function takeApart(since: number) {
+    if (!build.gone() && performance.now() - since < LEAVE_MAX) {
+      leaveTimer = window.setTimeout(takeApart, 20, since);
+      return;
+    }
+    go(nextPage);
+    nextPage = "";
+    // the page did not come (no network): the system is built again
+    leaveTimer = window.setTimeout(() => {
+      leaving = false;
+    }, PAGE_MAX);
+  }
+  on(
+    window,
+    ["click"],
+    (e) => {
+      const covered = locked() || document.documentElement.hasAttribute("data-menu");
+      if (reduced || covered || !onScreen || v.out > 0.3 || !running) return;
+      const page = pageOf(e, window.location);
+      if (!page) return;
+      // Next's link still runs its own click handler, but leaves the page switch to us
+      e.preventDefault();
+      const already = nextPage !== "";
+      nextPage = page;
+      if (already) return;
+      leaving = true;
+      clearTimeout(leaveTimer);
+      takeApart(performance.now());
+    },
+    true,
+  );
+
   /* ---------- frame ---------- */
   let running = false;
   let raf = 0;
@@ -445,18 +566,54 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
   let frames = 0;
   let spent = 0;
 
+  let measureIn = 0;
+  let tracedAt = 0;
+  /** The trace follows the newest answer, but gives each one time to be read. */
+  function chooseTraced() {
+    const line = m.logs.findLast((l) => l.req?.status);
+    const mine = m.logs.findLast((l) => l.req?.own && l.req.status);
+    const next = mine?.req && mine !== lastMine ? mine.req : line?.req;
+    const hold = m.traced?.own ? 3.5 : 1.2;
+    if (!next || next === m.traced || (m.now - tracedAt < hold && !next.own)) return;
+    if (mine?.req === next) lastMine = mine;
+    m.traced = next;
+    tracedAt = m.now;
+  }
+  let lastMine: (typeof m.logs)[number] | undefined;
   function writeStats() {
     const num = (n: number) => Math.round(n).toLocaleString("en");
-    const failed = m.failed >= 10 ? Math.round(m.failed) : m.failed.toFixed(m.failed ? 1 : 0);
-    setText(part("rps"), num(m.offline ? 0 : m.rps));
-    setText(part("p95"), m.offline ? "–" : num(m.p95));
-    setText(part("failed"), `${failed}%`);
+    if (m.now >= measureIn) {
+      measureIn = m.now + 0.5;
+      m.measure();
+    }
+    const { rps, p95, failed } = m.seen;
+    setText(part("rps"), num(rps));
+    setText(part("p95"), p95 ? num(p95) : "–");
+    setText(
+      part("failed"),
+      `${failed >= 10 ? Math.round(failed) : failed.toFixed(failed < 0.05 ? 0 : 1)}%`,
+    );
     setText(part("pods"), `${m.live().length}/${m.scheduled()}`);
-    part("p95").toggleAttribute("data-hot", !m.offline && m.p95 > 300);
-    part("failed").toggleAttribute("data-hot", m.failed > 1);
+    const share = reduced ? "only yours" : `1 in ${m.oneIn()} requests`;
+    setText(part("share"), `simulated, ${share} shown`);
+    part("p95").toggleAttribute("data-hot", p95 > 300);
+    part("failed").toggleAttribute("data-hot", failed > 1);
+    chooseTraced();
 
     if (!state.tab) {
-      for (const [i, s] of trace(m).entries()) {
+      const t = m.offline ? null : m.traced;
+      const pod = t?.pod?.split("-").at(-1);
+      setText(
+        part("traced").children[0],
+        t ? `${t.method} ${t.path}` : m.offline ? "no network" : "waiting for a request",
+      );
+      setText(
+        part("traced").children[1],
+        t ? `${t.status}${pod ? ` · ${pod}` : ""} · ${t.ms} ms` : "",
+      );
+      part("traced").toggleAttribute("data-bad", !!t && t.status >= 300);
+      for (const [i, s] of trace(m, t).entries()) {
+        setText(spans[i].children[0], s.name);
         setText(spans[i].children[2], s.value);
         const bar = spans[i].children[1].firstElementChild as HTMLElement;
         bar.style.transform = `translateX(${s.start * 100}%) scaleX(${s.width})`;
@@ -502,6 +659,9 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       const q = cam.project(x, [Y.ui, Y.api, Y.pod, Y.db][i] + lift, 0);
       const left = narrow ? 8 : Math.max(box.x, q.x - labelWidths[i] + 10);
       label.style.transform = `translate(${left}px, ${q.y - 18}px)`;
+      // a name comes with its layer
+      const shown = label.hasAttribute("data-on") ? smooth(0.5, 1, build.joined[i]) : 0;
+      label.style.opacity = shown.toFixed(2);
     }
     for (const [i, bar] of bars.entries()) {
       const share = state.touring ? clamp(tour.t / TOUR[tour.step].seconds, 0, 1) : 1;
@@ -524,10 +684,12 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
   }
 
   const head: Vec = { x: 0, y: 0, z: 0 };
-  /** The words that travel with a request: the one the visitor opened, or their newest order. */
+  /** The words that travel with a request: the one the visitor opened, their newest order, or the first one. */
   function writeTag() {
     const q =
-      v.trips.find((t) => t.req && t.req === v.picked) ?? v.trips.findLast((t) => t.own && t.req);
+      v.trips.find((t) => t.req && t.req === v.picked) ??
+      v.trips.findLast((t) => t.own && t.req) ??
+      v.lead;
     if (q?.req && v.s > 0.9) {
       const words = [`${q.req.method} ${q.req.path}`, stageOf(q)];
       if (words.join() !== tagKey) {
@@ -568,28 +730,27 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
     last = time;
     const y = heroY();
     link.passed = clamp(y / box.H - 1, 0, 1);
+    if (link.passed > 0.6) backToSystem();
     if (document.hidden || locked() || link.passed > 0.95) return;
     const dt = clamp(gap / 1000, 0.001, 0.033);
     slowDown(gap);
 
     const shown = clamp(y / box.H, 0, 1);
+    stepBuild(dt, shown);
     v.s = reduced ? Math.round(shown) : mix(v.s, shown, ease(dt, 14));
     if (Math.abs(v.s - shown) < 0.001) v.s = shown;
     v.out = reduced ? 0 : link.passed;
+    if (v.s < 0.2) backToSystem();
     v.light = document.documentElement.classList.contains("light");
 
     if (stale) {
       stale = false;
       layout();
     }
-    const live = v.s > 0.9 && v.out < 0.5;
-    m.step(dt, live);
-    if (live) {
-      actions.tick(dt);
-      if (state.touring && v.s > 0.97) runTour(dt);
-    }
+    stepTraffic(dt);
     const rate = reduced ? Number.POSITIVE_INFINITY : v.s < 0.98 ? 9 : 3.1;
-    cam.move(shotFor(state.tab, box, v.s), tiltX * 0.05 + 0.24 * v.s, dt, rate);
+    const shot = shotFor(state.tab, box, v.s);
+    cam.move(shot, tiltX * 0.05 + 0.24 * v.s, dt, rate);
     cam.update(box.W, box.H, tiltY * 0.02);
 
     const onName = pointing && v.s < 0.4;
@@ -606,6 +767,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       nameTargets(h1, stage, particles.name, rnd);
     }
     v.step(dt);
+    build.pose(v);
     draw(dt);
     writeDom();
     statsIn -= dt;
@@ -621,20 +783,22 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
   }
   function draw(dt: number) {
     const colors = v.light ? LIGHT : DARK;
+    link.tint = colors.db;
     const scale = pointScale(cam.d) * (v.light ? 0.94 : 1);
     swarm.n = stepParticles(
       particles,
       v,
       m,
+      build,
       colors,
       dt,
       scale * (skip > 1 ? 1.25 : 1),
       swarm.data,
       skip,
     );
-    extras.n = writeExtras(v, m, colors, scale, extras.data);
-    links.n = writeLinks(v, m, colors, links.data);
-    renderer?.draw(cam, [swarm, extras], links, v.light);
+    extras.n = writeExtras(v, m, build, colors, scale, extras.data);
+    links.n = writeLinks(v, m, build, colors, links.data);
+    renderer?.draw(cam, [swarm, extras], links, v.light, Math.min(0.45, v.out * 1.8));
   }
 
   /* ---------- start and stop ---------- */
@@ -649,6 +813,7 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
     if (reduced) v.s = Math.round(v.s);
     cam.move(shotFor(state.tab, box, v.s), 0.24 * v.s, 0, Number.POSITIVE_INFINITY);
     cam.update(box.W, box.H);
+    build.pose(v);
     draw(0); // every point starts in its place
     watch.observe(stage);
     watch.observe(panel);
@@ -684,6 +849,8 @@ export function createEngine({ root, onUi, glide, link }: EngineOptions) {
       stop.abort();
       cancelAnimationFrame(raf);
       clearTimeout(restTimer);
+      clearTimeout(leaveTimer);
+      for (const a of moves) a.cancel();
       watch.disconnect();
       releaseWheel();
       renderer.destroy();

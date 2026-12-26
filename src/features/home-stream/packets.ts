@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { LENS, type StreamFrame } from "./points";
+import { INK, LENS, type StreamFrame } from "./points";
 import { SPRITE, SPRITES, type WaveState } from "./waveDriver";
 
 const VERT = /* glsl */ `
@@ -64,9 +64,11 @@ export function createPackets(wave: WaveState) {
       uniforms.uDpr.value = dpr;
       uniforms.uDark.value = colors.dark;
       uniforms.uGold.value.copy(colors.signal);
-      uniforms.uText.value.copy(colors.text);
+      uniforms.uText.value.copy(colors.ink);
       // the light theme gets a touch more ink so gold reads on a pale page
       const ink = 1.1 - 0.1 * colors.dark;
+      const lensGlow = INK.glow + (LENS.glow - INK.glow) * colors.dark;
+      const lensGrow = INK.grow + (LENS.grow - INK.grow) * colors.dark;
       const s = wave.sprites;
       for (let i = 0; i < wave.spriteCount; i++) {
         let [x, y, w, a] = s.subarray(i * 5, i * 5 + 4);
@@ -80,8 +82,8 @@ export function createPackets(wave: WaveState) {
           const f = Math.max(0, 1 - d / LENS.r) * pointer.k;
           x += (dx / d) * f * f * LENS.push;
           y += (dy / d) * f * f * LENS.push;
-          a = Math.min(1, a + f * LENS.glow);
-          w *= 1 + f * LENS.grow;
+          a = Math.min(1, a + f * lensGlow);
+          w *= 1 + f * lensGrow;
         }
         at.setXYZ(i, (x / size.width - 0.5) * view.w, (0.5 - y / size.height) * view.h, 0);
         sizes.setX(i, w);

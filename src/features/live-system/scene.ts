@@ -3,7 +3,7 @@ import type { Hit } from "./hit";
 import type { Req } from "./log";
 import { ease, mix, TAU, type Vec } from "./math";
 import { MAX_PODS, type Model } from "./model";
-import type { Trip, TripEvent } from "./requests";
+import { planTrip, posAt, type Trip, type TripEvent } from "./requests";
 import { REFUSALS, settle, success } from "./traffic";
 import type { Action } from "./views";
 
@@ -44,6 +44,9 @@ const keep = <T>(list: T[], item: T, max: number) => {
 const forget = (list: Wave[], before: number) => {
   while (list.length && list[0].at < before) list.shift();
 };
+
+/** The first order is quicker than the others, so the numbers do not stay at zero for long. */
+const HURRY = 1.5;
 
 export interface Device {
   small: boolean;
@@ -113,6 +116,13 @@ export function createScene(m: Model, rnd: () => number, { small, reduced }: Dev
     shocks: [] as Shock[],
 
     trips: [] as Trip[],
+    /** the dots fade while the system is not in one piece */
+    flow: 0,
+    flowing: false,
+    /** the first order through a system that was just built, until its answer is back */
+    lead: null as Trip | null,
+    /** traffic runs: from the moment that order reaches the rows */
+    open: false,
     /** the request the visitor opened */
     picked: null as Req | null,
     sparks: [] as Spark[],
@@ -121,9 +131,19 @@ export function createScene(m: Model, rnd: () => number, { small, reduced }: Dev
     /** Full: no room for another request on screen. */
     full: () => v.trips.length >= maxTrips,
 
+    /** The answer to a request leaves the server, and the log has it. */
+    answer(q: Trip, status = q.refused ? 503 : 0) {
+      if (q.req && !q.req.status)
+        q.deliver = settle(m, q.req, q.order, status || success(q.req), rnd);
+    },
     /** The answer to a request is back on its screen. */
     finish(q: Trip) {
-      if (q.req && !q.req.status) settle(m, q.req, q.order, q.refused ? 503 : success(q.req), rnd);
+      v.answer(q);
+      q.deliver?.();
+      q.deliver = undefined;
+      if (q !== v.lead) return;
+      v.lead = null;
+      v.open = true;
     },
     burst(at: Vec, count: number, bad: boolean, speed: number) {
       if (reduced) return;
@@ -226,33 +246,60 @@ export function createScene(m: Model, rnd: () => number, { small, reduced }: Dev
       }
       while (v.bolts.length && v.bolts[0].t > 1.8) v.bolts.shift();
 
+      v.flow = mix(v.flow, v.flowing ? 1 : 0, ease(dt, 9));
+      if (!v.flowing && v.flow < 0.03) for (const q of v.trips.splice(0)) v.finish(q);
       for (let i = v.trips.length - 1; i >= 0; i--) {
         const q = v.trips[i];
         // one under the pointer slows down, so it can be clicked
-        q.t += hover?.trip === q ? dt * 0.15 : dt;
+        q.t += hover?.trip === q ? dt * 0.15 : q === v.lead ? dt * HURRY : dt;
         while (q.events.length && q.t >= q.events[0].t) arrive(q, q.events[0]);
-        if (q.t > q.end + 0.3) v.trips.splice(i, 1);
+        if (q.t > q.end + 0.3) {
+          v.finish(q);
+          v.trips.splice(i, 1);
+        }
       }
     },
   };
 
   function arrive(q: Trip, e: TripEvent) {
     q.events.shift();
+    if (q === v.lead) wake(e);
     if (e.kind === "done") {
       v.finish(q);
       // the part the visitor pressed lights up with the answer
       if (q.home) v.screenWave(q.home.x, q.home.y);
+    } else if (e.kind === "answer") {
+      v.answer(q);
+      if (q.pod >= 0) v.glow[q.pod] = 1;
     } else if (e.kind === "ring") v.flash[e.ring] = 1;
     else if (e.kind === "deny") {
-      if (q.req) settle(m, q.req, q.order, REFUSALS[e.ring], rnd);
+      v.answer(q, REFUSALS[e.ring]);
       v.flash[e.ring] = 1;
       v.denied[e.ring] = 1;
       v.burst({ x: 0, y: Y.api + RINGS[e.ring].y, z: 0 }, small ? 8 : 16, true, 2.4);
+    } else if (e.kind === "pod" && !m.up(e.pod)) {
+      // replaced while the request was on its way: the gateway knows, and picks another
+      const from = { at: posAt(q.path, q.t, { x: 0, y: 0, z: 0 }), t: q.t };
+      const { screen, reach, home } = q;
+      Object.assign(
+        q,
+        planTrip({ screen, deny: null, pod: m.pick(), reach, spin: v.spin, rnd, home, from }),
+      );
     } else if (e.kind === "pod") {
       v.glow[e.pod] = 1;
       if (q.req) q.req.pod = m.pods[e.pod].id;
     } else if (e.kind === "hit") keep(v.reads, { x: e.x, y: e.z, at: m.now }, 7);
     else if (!v.scans.length || m.now - v.scans[v.scans.length - 1] > 0.3) keep(v.scans, m.now, 5);
+  }
+
+  /** The first order passes a layer and wakes it up; at the rows, the traffic starts. */
+  function wake(e: TripEvent) {
+    if (e.kind === "ring") v.ringKick[e.ring] = 0.5;
+    else if (e.kind === "pod") v.glow.fill(1.4);
+    else if (e.kind === "hit" || e.kind === "scan") {
+      v.diskWave(0, 0);
+      v.open = true;
+    }
   }
 
   return v;

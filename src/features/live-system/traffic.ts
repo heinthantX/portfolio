@@ -1,5 +1,5 @@
 import type { Line, Pair, Query, Req, Span, Tone } from "./log";
-import { LIST_SHARE, load, type Model, type Order, queryMs, ROWS, WRITE_SHARE } from "./model";
+import { LIST_SHARE, type Model, type Order, queryMs, ROWS, WRITE_SHARE } from "./model";
 
 /**
  * The requests behind the dots: which ones the two apps send, what each layer answers, and what
@@ -42,6 +42,16 @@ const letters = (n: number, from: string, rnd: Rnd) =>
 const hex = (n: number, rnd: Rnd) => letters(n, "0123456789abcdef", rnd);
 const GOODS = ["beans-1kg", "filter-v60", "mug-350", "kettle-1l"];
 
+/** One route, as often as its share of the traffic says. */
+function byShare(rnd: Rnd) {
+  let at = rnd();
+  const mine = (r: Route) => {
+    at -= r.share;
+    return at < 0;
+  };
+  return ROUTES.find(mine) ?? ROUTES[0];
+}
+
 interface Wanted {
   screen: number;
   own?: boolean;
@@ -58,12 +68,8 @@ export function newRequest(
   { screen, own = false, query, order, bad = false }: Wanted,
   rnd: Rnd,
 ): Req {
-  let at = rnd();
-  const wanted = (r: Route) => {
-    at -= r.share;
-    return query ? r.query === query : at < 0;
-  };
-  const route = ROUTES.find(wanted) ?? ROUTES[0];
+  const drawn = byShare(rnd);
+  const route = query ? (ROUTES.find((r) => r.query === query) ?? NEW) : drawn;
   const post = route === NEW;
   const qty = 1 + Math.floor(rnd() * 3);
   return {
@@ -161,42 +167,71 @@ const SQL: Record<Query, [text: string, plan: string]> = {
 };
 const SCAN = `Seq Scan on orders  (rows removed by filter: ${(ROWS - 20).toLocaleString("en")})`;
 
-/** The time a request waits for a free worker, on average, at the load of this moment. */
-const waiting = (m: Model) =>
-  Math.max(0, m.p95 - load(0, Math.max(1, m.live().length), m.indexed).p95) / 3;
+/** Most requests are quick and a few take much longer, as on any real server. Around 1. */
+const tail = (rnd: Rnd) => Math.exp((rnd() + rnd() + rnd() - 1.5) * 1.1);
 
-/**
- * The server answers: fills in status, times and body, and writes the access-log line. `n` is
- * the number of the order, for a request that makes one.
- */
-function answer(m: Model, req: Req, status: number, n: number, rnd: Rnd) {
-  const scan = status < 300 && scans(m, req);
+/** Where the time of one request goes. Every request is timed here, drawn or not. */
+function timing(m: Model, status: number, cached: boolean, scan: boolean, rnd: Rnd): Span[] {
   const spans: Span[] = [
     { name: "network", ms: 22 + rnd() * 16 },
     { name: "gateway", ms: 0.6 + rnd() },
   ];
   if (status !== 429) spans.push({ name: "role check", ms: 0.4 + rnd() * 0.6 });
   if (status !== 429 && status !== 403) spans.push({ name: "schema", ms: 0.3 + rnd() * 0.5 });
-  const wait = waiting(m) * (0.4 + rnd());
+  const wait = m.wait * (0.4 + rnd() * 1.2);
   if ((status < 300 || status === 503) && wait > 1) spans.push({ name: "queue", ms: wait });
   if (status < 300) {
-    spans.push({ name: "handler", ms: 5 + rnd() * 5 });
+    spans.push({ name: "handler", ms: (cached ? 3 : 7) * tail(rnd) });
     spans.push(
-      req.cached
+      cached
         ? { name: "redis", ms: 0.4 + rnd() * 0.6 }
-        : { name: "postgres", ms: queryMs(!scan) * (scan ? 0.95 + rnd() * 0.12 : 0.5 + rnd()) },
+        : { name: "postgres", ms: queryMs(!scan) * (scan ? 0.95 + rnd() * 0.12 : tail(rnd)) },
     );
   }
-  const total = spans.reduce((sum, s) => sum + s.ms, 0);
+  return spans;
+}
+const onServer = (spans: Span[]) => {
+  let ms = 0;
+  for (let i = 1; i < spans.length; i++) ms += spans[i].ms;
+  return Math.max(1, Math.round(ms));
+};
+
+/** A request too many to draw: it is answered and counted like the others, but writes no line. */
+export function unseen(m: Model, rnd: Rnd) {
+  const route = byShare(rnd);
+  const cached = rnd() < (route.hits ?? 0);
+  let status = route === NEW ? 201 : 200;
+  if (route === NEW && m.role === "viewer") status = 403;
+  else if (rnd() * 100 < m.overload) status = 503;
+  const scan = route.query === "list" && !m.indexed;
+  const ms = onServer(timing(m, status, cached, scan, rnd));
+  m.count(ms, status, status === 403 ? -1 : m.pick());
+  // the orders between two lines of the log have numbers too
+  if (status === 201) m.number();
+}
+/**
+ * The server answers: fills in status, times and body, and writes the access-log line. `n` is
+ * the number of the order, for a request that makes one.
+ */
+function answer(m: Model, req: Req, status: number, n: number, rnd: Rnd) {
+  const scan = status < 300 && scans(m, req);
+  const spans = timing(m, status, req.cached, scan, rnd);
   Object.assign(req, {
     status,
     spans,
     held: false,
-    ms: Math.max(1, Math.round(total - spans[0].ms)),
+    ms: onServer(spans),
     response: answerText(m, req, status, n),
   });
+  if (status < 300 && req.query === "list") m.listMs = spans.at(-1)?.ms ?? 0;
+  m.count(
+    req.ms,
+    status,
+    m.pods.findIndex((p) => p.id === req.pod),
+  );
+  if (req.method === "POST") m.write = req;
   const extra = [
-    req.cached && status < 300 ? "cache=HIT" : "",
+    req.query === "products" && status < 300 ? `cache=${req.cached ? "HIT" : "MISS"}` : "",
     req.attempt > 1 ? `retry=${req.attempt - 1}` : "",
   ];
   m.log({
@@ -274,14 +309,21 @@ export function savedLine(m: Model, req: Req) {
 const REFUSED: Record<number, Order["state"]> = { 403: "403 refused", 422: "422 refused" };
 
 /**
- * The answer reaches the app: it fills in the request, writes the log, moves the visitor's order
- * on, and plans a retry where a real app would. A 429 waits as long as the server asked; an order
- * that got a 503 backs off and keeps its key, so it is never created twice. What the visitor only
- * wanted to read is given up after three tries.
+ * The server answers: the request is filled in, counted and logged. Returns what the app does once
+ * the answer reaches it.
  */
 export function settle(m: Model, req: Req, order: Order | null, status: number, rnd: Rnd) {
   const made = status === 201 && !order ? m.number() : (order?.n ?? 0);
   answer(m, req, status, made, rnd);
+  return () => deliver(m, req, order, status, made, rnd);
+}
+
+/**
+ * The app has the answer: it moves the visitor's order on, and plans a retry where a real app would.
+ * A 429 waits as long as the server asked; an order that got a 503 backs off and keeps its key, so
+ * it is never created twice. What the visitor only wanted to read is given up after three tries.
+ */
+function deliver(m: Model, req: Req, order: Order | null, status: number, made: number, rnd: Rnd) {
   let wait = 0;
   if (status === 429) wait = RETRY_AFTER;
   else if (status === 503 && (order || (req.own && req.attempt < 3)))
@@ -289,6 +331,11 @@ export function settle(m: Model, req: Req, order: Order | null, status: number, 
   if (order) {
     order.state = wait ? "trying again" : (REFUSED[status] ?? "confirmed");
     order.ms = roundTrip(req);
+  }
+  if (status === 201) {
+    // the app shows the list again, now with the new order
+    m.newest[req.screen] = made;
+    if (!m.refresh.includes(req.screen)) m.refresh.push(req.screen);
   }
   if (!wait) return;
   m.log({

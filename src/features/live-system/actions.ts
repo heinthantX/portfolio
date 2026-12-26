@@ -1,6 +1,6 @@
 import { RINGS, ROOT, rowNumber, SCREENS, SLOTS, Y } from "./geometry";
 import type { Hit } from "./hit";
-import type { Req } from "./log";
+import type { Query, Req } from "./log";
 import type { Vec } from "./math";
 import { type Kept, MAX_PODS, type Model, ROWS, type Role } from "./model";
 import { type Particles, scatterPod, tossPod } from "./particles";
@@ -17,11 +17,21 @@ import {
   scans,
   settle,
   success,
+  unseen,
 } from "./traffic";
 import type { Action, Line } from "./views";
 
 const NEXT_ROLE: Record<Role, Role> = { viewer: "editor", editor: "admin", admin: "viewer" };
 const rows = ROWS.toLocaleString("en");
+/**
+ * What people do in the two apps, request by request. After an order the app also loads the list
+ * again, so together these come close to the shares in traffic.ts.
+ */
+const VISITS: Query[][] = [
+  ["me", "list", "order"],
+  ["list", "products", "insert"],
+  ["list", "products"],
+];
 
 export type Actions = ReturnType<typeof createActions>;
 
@@ -37,6 +47,8 @@ export function createActions(
   let flood: boolean[] = [];
   let floodIn = 0;
   let nextIn = 0;
+  /** share of the next dot that has arrived */
+  let due = 0;
   let drainIn = 0;
 
   /** Makes a place on a full screen: background traffic goes before what the visitor sent. */
@@ -81,15 +93,35 @@ export function createActions(
       // nothing travels: the answer is there at once
       const status = refusedAt !== null ? REFUSALS[refusedAt] : busy ? 503 : success(r);
       if (refusedAt === null) r.pod = m.pods[pod].id;
-      settle(m, r, o, status, rnd);
+      settle(m, r, o, status, rnd)();
       return;
     }
-    if (v.full() && !o && !req) return;
+    if (v.full() && !o && !req) {
+      unseen(m, rnd);
+      return;
+    }
     makeRoom();
     v.button[screen] = Math.max(v.button[screen], 0.3);
     const reach = busy ? "busy" : r.cached ? "cache" : scans(m, r) ? "scan" : "row";
     const plan = planTrip({ screen, deny: refusedAt, pod, reach, spin: v.spin, rnd, home });
     v.trips.push({ t: 0, screen, own: r.own, home, order: o, req: r, ...plan });
+  }
+
+  /** what the person at each screen does next */
+  const plans: Query[][] = [[], []];
+  /** The next drawn request of the background traffic: a step of somebody's visit. */
+  function visit() {
+    if (v.full()) {
+      unseen(m, rnd);
+      return;
+    }
+    const placed = m.refresh.shift();
+    const screen = placed ?? (rnd() < 0.5 ? 0 : 1);
+    if (!plans[screen].length) plans[screen] = [...VISITS[Math.floor(rnd() * VISITS.length)]];
+    const query = placed === undefined ? plans[screen].shift() : "list";
+    const order = query === "order" ? m.newest[screen] : 0;
+    if (order) m.newest[screen] = 0;
+    send({ req: newRequest({ screen, query, order }, rnd), screen });
   }
 
   /** The visitor's next request leaves from the other screen, unless they picked one. */
@@ -311,22 +343,24 @@ export function createActions(
       m.ship();
       say({
         lead: `v1.4.${m.ver} is rolling out.`,
-        text: "One pod at a time, and each must pass its health check before the next. No request is dropped.",
+        text: "Each new pod starts beside an old one, which stops only when the new one is ready. No request is dropped.",
       });
     },
     index() {
+      const stopped = m.building > 0;
       m.toggleIndex();
-      say(
-        m.indexed
-          ? {
-              lead: "Index is back.",
-              text: `Three hops to the right row instead of ${rows} reads.`,
-            }
-          : {
-              lead: `Listing orders now reads all ${rows} rows.`,
-              text: "Lookups by id stay fast. Watch p95: more pods won't help, the lists all wait on the same scan.",
-            },
-      );
+      if (stopped)
+        say({ lead: "Build stopped.", text: `Listing orders still reads all ${rows} rows.` });
+      else if (m.building)
+        say({
+          lead: "Building the index.",
+          text: "It takes a moment. The table stays open for reads and writes while Postgres builds it.",
+        });
+      else
+        say({
+          lead: `Listing orders now reads all ${rows} rows.`,
+          text: "Lookups by id stay fast. Watch p95: more pods won't help, the lists all wait on the same scan.",
+        });
     },
     lookup() {
       const a = rnd() * Math.PI * 2;
@@ -376,7 +410,7 @@ export function createActions(
 
     /** A bolt reached its goal. */
     land(a: Action, at: Vec) {
-      const loss = (a === "index" && !m.indexed) || (a === "offline" && m.offline);
+      const loss = (a === "index" && !m.indexed && !m.building) || (a === "offline" && m.offline);
       v.burst(at, v.small ? 12 : 26, loss, 3);
       if (a === "spike") v.ringKick.fill(1);
       else if (ringOf(a) >= 0) v.ringKick[ringOf(a)] = 1;
@@ -384,8 +418,35 @@ export function createActions(
       else if (a === "index") v.diskWave(0, 0);
     },
 
+    /** The system comes on screen in pieces: nothing runs yet. */
+    close() {
+      v.open = false;
+      due = 0;
+      m.forget();
+    },
+    /**
+     * It stands. One order goes through every layer first, and the traffic starts when that order
+     * reaches the rows (scene.ts). With one layer open, or nothing to watch, it starts at once.
+     */
+    open() {
+      const watch = !v.reduced && !m.offline && !v.focus;
+      // a viewer's order would turn back at the gate
+      const query = m.role === "viewer" ? "list" : "insert";
+      const req = newRequest({ screen: 1, query }, rnd);
+      if (!m.offline && (watch || v.reduced)) send({ req, screen: 1 });
+      if (watch) v.button[1] = 1;
+      v.lead = watch ? (v.trips.findLast((q) => q.req === req) ?? null) : null;
+      v.open = !v.lead;
+    },
+
     /** Background traffic, the flood and the outbox, a frame at a time. */
-    tick(dt: number) {
+    tick(dt: number, drawn: boolean) {
+      if (!v.open) return;
+      // while a layer is being put back the traffic is only counted
+      if (!drawn) {
+        for (let n = m.arrivals(dt); n > 0; n--) unseen(m, rnd);
+        return;
+      }
       if (flood.length) {
         floodIn -= dt;
         if (floodIn <= 0) {
@@ -394,16 +455,23 @@ export function createActions(
           floodIn = 0.055;
         }
       }
-      if (!v.reduced) {
+      // every request that arrives is answered and counted; one in so many is also drawn and logged
+      for (let n = m.arrivals(dt); n > 0; n--) {
+        due += 1 / m.oneIn();
+        if (due < 1 || v.reduced) unseen(m, rnd);
+        else visit();
+        if (due >= 1) due -= 1;
+      }
+      if (m.offline && !v.reduced) {
         nextIn -= dt;
         if (nextIn <= 0) {
           send();
-          nextIn = (m.offline ? 0.45 : m.spiking() ? 0.075 : 0.42) * (0.6 + rnd() * 0.8);
+          nextIn = 0.45 * (0.6 + rnd() * 0.8);
         }
       }
-      const due = m.offline ? -1 : m.retries.findIndex((r) => r.at <= m.now);
-      if (due >= 0) {
-        const [{ req, order }] = m.retries.splice(due, 1);
+      const again = m.offline ? -1 : m.retries.findIndex((r) => r.at <= m.now);
+      if (again >= 0) {
+        const [{ req, order }] = m.retries.splice(again, 1);
         send({ req, order, screen: req.screen });
       }
       if (!m.offline && m.outbox.length) {

@@ -2,6 +2,7 @@
 
 import { useLenis } from "lenis/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -45,16 +46,18 @@ export function LiveSystem(copy: HeroCopy) {
   const lenis = useLenis();
   const scroller = useRef(lenis);
   scroller.current = lenis;
+  const { push } = useRouter();
 
   useEffect(() => {
     if (!root.current) return;
     const media = (q: string) => window.matchMedia(q).matches;
     const reduced = media("(prefers-reduced-motion: reduce)");
-    const link: HeroLink = { centre: 0.5, passed: 0 };
+    const link: HeroLink = { centre: 0.5, passed: 0, tint: [0, 0, 0] };
     const made = createEngine({
       root: root.current,
       onUi: setUi,
       link,
+      go: push,
       glide(top) {
         if (reduced) window.scrollTo({ top, behavior: "instant" });
         else if (media("(pointer: coarse)") || !scroller.current)
@@ -78,7 +81,7 @@ export function LiveSystem(copy: HeroCopy) {
       made.destroy();
       engine.current = null;
     };
-  }, []);
+  }, [push]);
 
   // Snapping has to end in the same commit that hides this page. Any later and a phone snaps the
   // next page to its footer, the only stop left. A scroll still on its way would move that page too.
@@ -263,6 +266,10 @@ export function LiveSystem(copy: HeroCopy) {
               <Words text={ui.say.text} />
             </p>
             <div className={css.trace} aria-hidden="true">
+              <p data-part="traced">
+                <span />
+                <span />
+              </p>
               {SPANS.map((span) => (
                 <div key={span} data-part="span">
                   <span>{span}</span>

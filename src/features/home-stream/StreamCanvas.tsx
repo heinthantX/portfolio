@@ -2,6 +2,7 @@
 
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
 import {
   CAMERA,
   setBlending,
@@ -74,6 +75,8 @@ function Stream({ link, count }: { link: HeroLink; count: number }) {
 
   // Scene time. Not R3F's clock: that resets to 0 whenever the frameloop changes.
   const time = useRef(0);
+  const ink = useRef(new THREE.Color());
+  const tint = useRef(new THREE.Color());
   useFrame(({ gl, size, viewport }, gap) => {
     const dt = Math.min(0.1, Math.max(0, gap));
     time.current += dt;
@@ -88,13 +91,17 @@ function Stream({ link, count }: { link: HeroLink; count: number }) {
     stepWave(scene.wave, L, window.scrollY, dt, { packets: true });
     const t = Math.min(1, link.passed / RAMP);
     gl.domElement.style.opacity = `${t * t * (3 - 2 * t)}`;
+    const colors = ease(dt);
+    // light dots on dark, soft grey ink on light
+    ink.current.copy(colors.muted).lerp(colors.text, colors.dark);
     const frame: StreamFrame = {
       time: time.current,
       dpr: viewport.dpr,
       size,
       view: viewAt(size.width, size.height),
       pointer: pointer(dt),
-      colors: ease(dt),
+      colors: { ink: ink.current, signal: colors.signal, dark: colors.dark },
+      tint: tint.current.setRGB(...link.tint),
     };
     scene.points.update(frame);
     scene.packets.update(frame);

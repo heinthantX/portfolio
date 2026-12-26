@@ -19,8 +19,8 @@ describe("load", () => {
     const calm = load(CALM_RPS, 3, true);
     const busy = load(SPIKE_RPS, 5, true);
     const over = load(SPIKE_RPS, 3, true);
-    expect(calm.p95).toBeLessThan(80);
-    expect(busy.p95).toBeGreaterThan(calm.p95);
+    expect(calm.wait).toBeLessThan(1);
+    expect(busy.wait).toBeGreaterThan(calm.wait);
     expect(calm.failed).toBe(0);
     expect(busy.failed).toBe(0);
     expect(over.util).toBeGreaterThan(1);
@@ -39,7 +39,7 @@ describe("autoscaler", () => {
     run(m, 12);
     expect(m.scheduled()).toBeGreaterThan(MIN_PODS);
     expect(m.util).toBeLessThan(0.85);
-    expect(m.failed).toBe(0);
+    expect(m.overload).toBe(0);
     m.toggleSpike();
     run(m, 30);
     expect(m.scheduled()).toBe(MIN_PODS);
@@ -78,19 +78,74 @@ describe("killing pods", () => {
 });
 
 describe("rollout", () => {
-  it("updates pods one at a time, and skips one the autoscaler removed", () => {
-    const rolled: number[] = [];
-    const m = createModel(mulberry32(3), (pod) => rolled.push(pod));
-    m.add(3);
+  it("starts each new pod beside an old one, so there are never fewer than before", () => {
+    const fresh: number[] = [];
+    const m = createModel(mulberry32(3), (pod) => fresh.push(pod));
     run(m, 2);
     m.ship();
-    run(m, 0.3);
-    expect(rolled).toHaveLength(1);
-    m.pods[3].on = false;
-    run(m, 2);
-    expect(rolled).toEqual([0, 1, 2]);
-    expect(m.pods[1].ver).toBe(m.ver);
+    let most = 0;
+    for (let t = 0; t < 4; t += 0.05) {
+      m.step(0.05);
+      expect(m.live().length).toBeGreaterThanOrEqual(MIN_PODS);
+      most = Math.max(most, m.scheduled());
+    }
+    expect(most).toBe(MIN_PODS + 1);
+    expect(fresh).toHaveLength(MIN_PODS);
+    expect(m.scheduled()).toBe(MIN_PODS);
+    expect(m.live().map((i) => m.pods[i].ver)).toEqual(Array(MIN_PODS).fill(m.ver));
+    expect(m.logs.at(-1)?.text).toContain("successfully rolled out");
   });
+
+  it.each([
+    ["a full cluster", MAX_PODS, () => {}],
+    ["a pod killed on the way", MIN_PODS, (m: Model) => m.kill(m.live()[0])],
+    ["a second version on top", MIN_PODS, (m: Model) => m.ship()],
+  ])("ends with every pod on the newest version: %s", (_, count, meanwhile) => {
+    const m = createModel(mulberry32(3));
+    for (let i = 0; i < count; i++) m.add(i);
+    run(m, 2);
+    m.ship();
+    run(m, 0.5);
+    meanwhile(m);
+    run(m, 25);
+    expect(new Set(m.live().map((i) => m.pods[i].ver))).toEqual(new Set([m.ver]));
+    expect(m.scheduled()).toBe(MIN_PODS);
+  });
+});
+
+describe("index", () => {
+  it("goes at once, comes back when it is built, and a build can be stopped", () => {
+    const m = fresh();
+    m.toggleIndex();
+    expect(m.indexed).toBe(false);
+    m.toggleIndex();
+    run(m, 1);
+    expect([m.indexed, m.building > 0]).toEqual([false, true]);
+    m.toggleIndex();
+    run(m, 5);
+    expect([m.indexed, m.building]).toEqual([false, 0]);
+    expect(m.logs.at(-1)?.text).toContain("canceling statement");
+    m.toggleIndex();
+    run(m, 3);
+    expect(m.indexed).toBe(true);
+    expect(m.logs.at(-1)?.text).toMatch(/^LOG duration: 24\d\d\.\d ms {2}CREATE INDEX/);
+  });
+});
+
+it("starts from nothing after forget, and moves around its mean", () => {
+  const m = fresh();
+  m.forget();
+  expect(m.arrivals(1)).toBe(0);
+  expect(m.seen).toMatchObject({ rps: 0, p95: 0, failed: 0 });
+  run(m, 6);
+  const rates = Array.from({ length: 200 }, () => {
+    run(m, 0.5);
+    return m.rate;
+  });
+  const mean = rates.reduce((a, b) => a + b, 0) / rates.length;
+  expect(mean).toBeGreaterThan(CALM_RPS * 0.8);
+  expect(mean).toBeLessThan(CALM_RPS * 1.2);
+  expect(Math.max(...rates) - Math.min(...rates)).toBeGreaterThan(8);
 });
 
 describe("outbox", () => {
@@ -141,10 +196,10 @@ it("stays sane whatever is pressed, in any order", () => {
     expect(m.live().length).toBeGreaterThan(0);
     expect(m.scheduled()).toBeGreaterThanOrEqual(MIN_PODS);
     expect(m.scheduled()).toBeLessThanOrEqual(MAX_PODS);
-    expect(m.p95).toBeGreaterThan(0);
-    expect(m.p95).toBeLessThanOrEqual(3000);
-    expect(m.failed).toBeGreaterThanOrEqual(0);
-    expect(m.failed).toBeLessThanOrEqual(100);
+    expect(m.rate).toBeGreaterThanOrEqual(0);
+    expect(m.wait).toBeLessThanOrEqual(1200);
+    expect(m.overload).toBeGreaterThanOrEqual(0);
+    expect(m.overload).toBeLessThanOrEqual(100);
     expect(m.logs.length).toBeLessThanOrEqual(KEEP);
     expect(m.orders.length).toBeLessThanOrEqual(5);
   }

@@ -34,7 +34,8 @@ await page.waitForTimeout(2500);
 await page.mouse.click(640, 250);
 await page.waitForTimeout(2500);
 await page.mouse.wheel(0, 100);
-await page.waitForTimeout(3000);
+// it is built, and the first order switches the traffic on
+await page.waitForTimeout(6500);
 for (const [tab, action] of [
   ["Interface", "Place an order"],
   ["API", "Send 14 at once"],

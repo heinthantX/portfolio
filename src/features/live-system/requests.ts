@@ -21,6 +21,7 @@ export type TripEvent = { t: number } & (
   | { kind: "pod"; pod: number }
   | { kind: "hit"; x: number; z: number }
   | { kind: "scan" }
+  | { kind: "answer" }
   | { kind: "done" }
 );
 
@@ -52,6 +53,8 @@ export interface Trip {
   order: Order | null;
   /** what it asks and gets; null for a lookup straight in the database */
   req: Req | null;
+  /** what its app does when the answer arrives */
+  deliver?: () => void;
 }
 
 export interface Route {
@@ -117,6 +120,7 @@ export function planTrip(route: Route): Planned {
   const turn = t;
   // Redis and a full queue answer at the pod
   const out = go(p.x, Y.pod, p.z, reach === "row" || reach === "scan" ? 0.5 : 0.1);
+  events.push({ t: out, kind: "answer" });
   go(0, Y.api - 0.6, 0, 0.42);
   go(0, Y.api + 0.9, 0, 0.3);
   events.push({ t: go(home.x, home.y, home.z, 0.65), kind: "done" });

@@ -300,3 +300,24 @@ Owner: the phone menu "feels too simple", and request packets and logs should "r
 - **Only orders get a 403 for a viewer.** Reading is still allowed, so the failure rate is a part of the traffic and not all of it.
 - **Quiet by default:** four lines on a wide window, one on a phone. The full console opens on request.
 - **Phones held sideways** get the panel and the system side by side. Before, the text overlapped there.
+
+## D29: The system is built from pieces, and one source feeds every number (2026-12-27)
+
+Owner: the hero should be "constructed by pieces to pieces", with "deconstruction when switching page". Layers and logs should match "real world apps like all in sync", and req/s was "not moving". They saw three working prototypes (exploded view, ground up, unfolded by an order) and took ground up with the order at the end.
+
+- **From the database up.** Pieces come down into their seats, like the loads on the Work page's building sites (D27), and lift off when the visitor leaves. It fits D8: up and down only.
+- **One order switches the traffic on.** It falls through every layer first, as the headline says, and the numbers climb from zero after it.
+- **Links wait 0.45 s** while the system is on screen, so it can come apart. The back button does not wait.
+- **No dots fly to other pages.** A site-wide stream was tried and taken back; each page keeps its own background.
+- **One source for all numbers.** Before, req/s was a constant and p95 a formula, so the log could not match them. Now every simulated request is timed and counted once.
+- **Closer to production:** a rollout starts the new pod before it stops the old one, an index takes time to build, latency has a long tail, and dots follow what a person does in an app.
+- **Uses has no hardware list** any more (owner).
+
+## D30: A softer stream on the light theme, and no seam under the hero (2026-12-27)
+
+Owner, with screenshots of the light theme: the stream makes text "a little too hard to read", they "don't like too dark color when hover", and the "two page gap" is not "mixing too well".
+
+- **Soft grey ink** instead of near-black, and half as strong on text.
+- **The cursor's ring turns amber**, not darker. The dark theme keeps its bright ring.
+- **One colour runs from the system into the page.** The stream starts blue like the rows it comes from. The hero's background used to stop at a hard line; now it fades out before its edge.
+- **The stream thins around text blocks, not across whole rows.** Before, a row with text left and right was thinned over its full width, which cut the stream in two.

@@ -7,12 +7,11 @@
 
 import { mulberry32 } from "@/lib/random";
 
-/** Spine table rows over the viewport band, its channels, and its lines (channels + 2). */
+/** Spine table rows over the viewport band, its channels, and its lines (channels + 1). */
 export const ROWS = 128;
 export const CH = 5;
-export const LINES = CH + 2;
+export const LINES = CH + 1;
 const GLOBALS = CH;
-const TEXT = CH + 1;
 /** Band above and below the viewport that points wrap through, in px. */
 export const MARGIN = 200;
 /** Speed classes of the points (per-point jitter). */
@@ -146,6 +145,54 @@ export function sectionRegimes(id: string | undefined, i: number, last: boolean)
   return { cand: GENERIC.map(ri), base: ri(GENERIC_BASE[i % GENERIC_BASE.length]) };
 }
 
+/* ---------- text ---------- */
+/** How far from a text block the stream is full again, and the height of a mask cell, in px. */
+const CLEAR = 44;
+const CELL = 20;
+/** Share of the points that stay on top of text. */
+export const FLOOR = 0.4;
+
+/** Where the page has text: 255 on it, 0 from `CLEAR` px away. One map for the whole document, so
+ * a gap between two columns stays open, and no edge of a block shows in the stream. */
+export interface TextMask {
+  data: Uint8Array;
+  cols: number;
+  rows: number;
+}
+export function textMask(L: WaveLayout): TextMask {
+  const cols = clamp(Math.round(L.vw / CELL), 8, 128);
+  const end = L.text.reduce((y, b) => Math.max(y, b.b), L.yEnd);
+  const rows = Math.ceil((end + CLEAR) / CELL) + 1;
+  const data = new Uint8Array(cols * rows);
+  const w = L.vw / cols;
+  for (const b of L.text) {
+    const c1 = Math.min(cols - 1, Math.ceil((b.r + CLEAR) / w));
+    const r1 = Math.min(rows - 1, Math.ceil((b.b + CLEAR) / CELL));
+    for (let r = Math.max(0, Math.floor((b.t - CLEAR) / CELL)); r <= r1; r++) {
+      const y = (r + 0.5) * CELL;
+      for (let c = Math.max(0, Math.floor((b.l - CLEAR) / w)); c <= c1; c++) {
+        const x = (c + 0.5) * w;
+        const d = Math.hypot(Math.max(b.l - x, 0, x - b.r), Math.max(b.t - y, 0, y - b.b));
+        const i = r * cols + c;
+        data[i] = Math.max(data[i], 255 * (1 - ss(d / CLEAR)));
+      }
+    }
+  }
+  return { data, cols, rows };
+}
+/** The mask at a point of the document, 0..1: the same blend of four cells as the GPU makes. */
+export function coverAt({ data, cols, rows }: TextMask, vw: number, x: number, y: number) {
+  const fx = clamp((x / vw) * cols - 0.5, 0, cols - 1.001);
+  const fy = clamp(y / CELL - 0.5, 0, rows - 1.001);
+  const i = Math.floor(fy) * cols + Math.floor(fx);
+  const tx = fx % 1;
+  const ty = fy % 1;
+  const top = data[i] + (data[i + 1] - data[i]) * tx;
+  const low = data[i + cols] + (data[i + cols + 1] - data[i + cols]) * tx;
+  return (top + (low - top) * ty) / 255;
+}
+export const maskHeight = (m: TextMask) => m.rows * CELL;
+
 /* ---------- state ---------- */
 interface Packet {
   y: number;
@@ -191,6 +238,7 @@ export function createWave(seed = 5150) {
     rnd: mulberry32(seed),
     layout: null as WaveLayout | null,
     heads: [] as Head[],
+    mask: { data: new Uint8Array(4), cols: 2, rows: 2 } as TextMask,
     asg: new Map<number, number[]>(),
     wt: new Float32Array(0),
     walk: new Float32Array(0),
@@ -307,6 +355,7 @@ export function headPush(hd: Head, x: number, hw: number, W: number) {
 function setLayout(st: WaveState, L: WaveLayout) {
   st.layout = L;
   st.heads = heads(L);
+  st.mask = textMask(L);
   st.asg.clear();
   st.wt = new Float32Array(L.sections.length * NR);
   st.ms = new Float32Array(L.sections.length * ROWS);
@@ -325,15 +374,9 @@ function lerpRow(a: Float32Array, base: number, f: number) {
 }
 const tex = (line: number, row: number) => (line * ROWS + row) * 4;
 
-/** Text thinning at a screen point: 1 clear .. ~0.2 on top of text. */
-function densAt(st: WaveState, x: number, f: number) {
-  const j = Math.round(f);
-  const i = tex(TEXT, j);
-  const cover = st.table[i + 2];
-  if (cover <= 0) return 1;
-  const dx = Math.max(st.table[i] - x, 0, x - st.table[i + 1]);
-  return 1 + (0.2 + 0.8 * ss(dx / 40) - 1) * cover;
-}
+/** The share of the stream left at a point: 1 where it is clear, `FLOOR` on top of text. */
+const densAt = (st: WaveState, vw: number, x: number, y: number) =>
+  1 - (1 - FLOOR) * coverAt(st.mask, vw, x, y);
 
 export interface StepOptions {
   /** run packets (off under reduced motion) */
@@ -384,7 +427,6 @@ export function stepWave(st: WaveState, L: WaveLayout, scroll: number, dt: numbe
   const neckAt = (y: number) => 0.05 + 0.95 * ss((y - L.yStart) / (650 * k));
   const endAt = (y: number) => 0.05 + 0.95 * (1 - ss((y - (L.yEnd - 900 * k)) / (850 * k)));
   const amp = 1 + 0.25 * st.vel;
-  const text = L.text.filter((b) => b.b > st.bandTop - 40 && b.t < st.bandTop + band + 40);
   const near = st.heads.filter(
     (h) => h.b + h.fall > st.bandTop && h.t - h.rise < st.bandTop + band,
   );
@@ -515,23 +557,6 @@ export function stepWave(st: WaveState, L: WaveLayout, scroll: number, dt: numbe
     tb[g + 1] = sz;
     tb[g + 2] = 0;
     tb[g + 3] = 0;
-
-    // text on this row: the union of its blocks' x ranges, and how squarely the row is on them
-    let tl = Number.POSITIVE_INFINITY;
-    let tr = Number.NEGATIVE_INFINITY;
-    let cover = 0;
-    for (const b of text) {
-      const dy = Math.max(b.t - y, 0, y - b.b);
-      if (dy >= 40) continue;
-      cover = Math.max(cover, 1 - ss(dy / 40));
-      tl = Math.min(tl, b.l);
-      tr = Math.max(tr, b.r);
-    }
-    const t = tex(TEXT, j);
-    tb[t] = cover > 0 ? tl : 0;
-    tb[t + 1] = cover > 0 ? tr : 0;
-    tb[t + 2] = cover;
-    tb[t + 3] = 0;
   }
 
   // pool sections swirl about their centre (at most two on screen)
@@ -699,7 +724,7 @@ function drawSprites(st: WaveState, L: WaveLayout, scroll: number) {
     const sy = y - scroll;
     if (n >= SPRITES || a < 0.01 || sy < -30 || sy > L.vh + 30) return;
     // text thins packets too, with a floor so they never vanish
-    const d = densAt(st, x, rowAt(st, y));
+    const d = densAt(st, W, x, y);
     const v = d < 0.999 ? ss((d - r * 0.85) / 0.15 + 0.5) : 1;
     out.set([x, sy, size, Math.min(1, a * (0.45 + 0.55 * v)), kind], n * 5);
     n++;
@@ -764,5 +789,4 @@ export const table = {
     st.table.subarray(tex(line, row), tex(line, row) + 4),
   channel: (c: number) => c,
   globals: GLOBALS,
-  text: TEXT,
 };

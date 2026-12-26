@@ -60,7 +60,7 @@
 }
 .lines button {
   display: grid;
-  grid-template-columns: 26px 1fr auto;
+  grid-template-columns: 26px 1fr auto 50px;
   gap: 10px;
   width: 100%;
   padding-block: 1px;
@@ -68,8 +68,15 @@
 .lines :is([data-cell="time"], [data-cell="who"]) {
   display: none;
 }
+.list:not(.lines) [data-cell="pod"] {
+  display: none;
+}
+.lines [data-cell="pod"] {
+  opacity: 0.7;
+}
+/* the request in the trace on the left */
 .lines button:hover,
-.lines button:last-child {
+.lines button[data-traced] {
   color: var(--text);
 }
 .quiet > button {

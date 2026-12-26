@@ -15,6 +15,26 @@ const stop = (page: Page) =>
   });
 const at = (page: Page, where: string) =>
   expect(page.locator('[data-part="stage"]')).toHaveAttribute("data-at", where, { timeout: 10000 });
+/** Down to the system, and its panel is built: before that its parts still move. */
+async function openSystem(page: Page) {
+  await page.getByRole("link", { name: "Open the live system" }).click();
+  await at(page, "system");
+  await built(page);
+}
+const built = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page.locator('[data-part="panel"]').evaluate((panel) => {
+          const tabs = [...panel.querySelectorAll('[role="tab"]')];
+          const moving = panel
+            .getAnimations({ subtree: true })
+            .some((a) => a.playState === "running");
+          return !moving && tabs.every((el) => el.checkVisibility({ opacityProperty: true }));
+        }),
+      { timeout: 20000 },
+    )
+    .toBe(true);
 const status = (page: Page) => page.locator('[data-part="panel"] [aria-live]');
 
 test.describe("desktop hero", () => {
@@ -37,8 +57,7 @@ test.describe("desktop hero", () => {
   test("a killed pod comes back, and the page says what happened", async ({ page }) => {
     test.slow(); // the simulation runs slower than real time on software WebGL
     await openHero(page);
-    await page.getByRole("link", { name: "Open the live system" }).click();
-    await at(page, "system");
+    await openSystem(page);
     await page.getByRole("tab", { name: "Cluster" }).click();
     const pods = page.locator('[data-part="pods"]');
     await expect(pods).toHaveText("3/3");
@@ -57,6 +76,50 @@ test.describe("desktop hero", () => {
     expect(await stop(page)).toBe(1);
     await page.mouse.wheel(0, -100);
     await expect.poll(() => stop(page)).toBe(0);
+  });
+
+  test("a layer left open is closed again when the visitor comes back", async ({ page }) => {
+    await openHero(page);
+    await openSystem(page);
+    await page.getByRole("tab", { name: "Cluster" }).click();
+    const system = page.getByRole("tab", { name: "System" });
+    await expect(system).toHaveAttribute("aria-selected", "false");
+    await page.evaluate(() => window.scrollTo({ top: 3 * innerHeight, behavior: "instant" }));
+    await expect(system).toHaveAttribute("aria-selected", "true");
+    await page.evaluate(() => window.scrollTo({ top: innerHeight, behavior: "instant" }));
+    await at(page, "system");
+    await expect(system).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("a link takes the system apart, then opens the page once", async ({ page }) => {
+    await openHero(page);
+    await openSystem(page);
+    // notes whether parts of the panel start to lift off while the home page is still open
+    await page.evaluate(() => {
+      const seen = window as unknown as { cameApart: boolean };
+      seen.cameApart = false;
+      const { animate } = Element.prototype;
+      Element.prototype.animate = function (frames, options) {
+        const last = Array.isArray(frames) ? frames.at(-1) : null;
+        if (location.pathname === "/" && this.role === "tab" && last?.opacity === 0)
+          seen.cameApart = true;
+        return animate.call(this, frames, options);
+      };
+    });
+    const before = await page.evaluate(() => history.length);
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Work" })
+      .click();
+    await page.waitForURL("**/work");
+    expect(await page.evaluate(() => (window as unknown as { cameApart: boolean }).cameApart)).toBe(
+      true,
+    );
+    expect(await page.evaluate(() => history.length)).toBe(before + 1);
+    await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+    await page.goBack();
+    await page.waitForURL((url) => url.pathname === "/");
+    await built(page);
   });
 
   test("a reload keeps the place", async ({ page }) => {

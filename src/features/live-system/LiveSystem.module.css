@@ -20,10 +20,18 @@
   top: 0;
   height: 100svh;
   overflow: hidden;
-  background: radial-gradient(70% 46% at 62% 84%, var(--deep), transparent);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+/* The deep colour under the rows. It is gone at the lower edge, so no line shows where the page goes on. */
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 46% at 62% 74%, var(--deep), transparent);
+  mask-image: linear-gradient(#000 60%, transparent);
+  pointer-events: none;
 }
 .canvas {
   position: absolute;
@@ -376,6 +384,18 @@
   display: block;
   min-height: 101px;
 }
+.trace > p {
+  display: flex;
+  justify-content: space-between;
+  height: 20px;
+  white-space: nowrap;
+}
+.trace > p > span:last-child {
+  color: var(--ok);
+}
+.trace > p[data-bad] > span:last-child {
+  color: var(--danger);
+}
 .trace > div {
   display: grid;
   grid-template-columns: 76px 1fr 58px;
@@ -446,12 +466,7 @@
   color: var(--muted);
   white-space: nowrap;
   opacity: 0;
-  transition:
-    color 0.15s,
-    opacity 0.3s;
-}
-.labels > button[data-on] {
-  opacity: 1;
+  transition: color 0.15s;
 }
 .labels > button:not([data-on]) {
   pointer-events: none;

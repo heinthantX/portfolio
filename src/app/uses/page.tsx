@@ -5,7 +5,7 @@ import { profile } from "@/content/profile";
 
 export const metadata: Metadata = {
   title: "Uses",
-  description: `Tools, hardware, software, and development workflow used by ${profile.name}.`,
+  description: `Tools, software, and development workflow used by ${profile.name}.`,
 };
 
 export function UsesPage() {
@@ -18,7 +18,7 @@ export function UsesPage() {
             <ScrollWords as="span" mode="load" text="Workspace, tools & setup" />
           </h1>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            A living catalog of hardware, software, runtimes, and engineering workflows that support
+            A living catalog of software, runtimes, and engineering workflows that support
             day-to-day development. Delivery follows a multi-agent workflow where planning agents
             scope and review changes, implementation agents build scoped units, and automated local
             gates verify every commit before release.

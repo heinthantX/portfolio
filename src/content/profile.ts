@@ -204,14 +204,5 @@ export const profile = profileSchema.parse({
         },
       ],
     },
-    {
-      group: "Hardware",
-      items: [
-        {
-          name: "MacBook Air, M1, 8 GB",
-          note: "A small machine for full-stack work, so heavy jobs run one at a time.",
-        },
-      ],
-    },
   ],
 });

@@ -1,0 +1,99 @@
+---
+title: "Night Sky"
+slug: "night-sky"
+summary: "A free Android app for the community that helps people stop doom scrolling. Apps that eat your time fall asleep."
+outcome: "A community project for digital wellbeing. Apps that eat your time fall asleep, and opening one starts with a slow breath. Messages still arrive, and nothing ever leaves the phone."
+date: "2026-12-27"
+cover: "/media/work-night-sky.avif"
+tags:
+  - "mobile"
+stack:
+  - "Kotlin"
+  - "Jetpack Compose"
+  - "Coroutines"
+  - "SQLite"
+  - "Live wallpaper"
+  - "App widgets"
+  - "Gradle"
+role: "Community project"
+timeline: "Dec 2026"
+links:
+  - label: "Download for Android"
+    href: "https://drive.google.com/file/d/1KlNERE_hXbAVl9IrpfcBIIwcEMvIt56R/view"
+  - label: "Code on GitHub"
+    href: "https://github.com/heinthantX/night-sky"
+featured: true
+order: 6
+mock: false
+---
+
+## Problem
+
+Most people do not decide to scroll for an hour. The thumb opens the app before the head has a say. Deleting the app works for a week, and then another one takes its place.
+
+Blocking everything is no answer either: family, friends and work still need to reach you. Night Sky puts one calm moment between the habit and the app, and leaves the rest of the phone alone.
+
+It is made for the community: free, without ads or an account. [Download the app](https://drive.google.com/file/d/1KlNERE_hXbAVl9IrpfcBIIwcEMvIt56R/view) for Android 13 or later, or [read all of its code on GitHub](https://github.com/heinthantX/night-sky).
+
+## What it does
+
+<video className="my-6 mx-auto w-full max-w-xl rounded-md border border-line" controls muted playsInline preload="none" width="1080" height="1080" poster="/media/work-night-sky-film.avif" aria-label="Film of Night Sky: the quiet home screen, the breathing pause, sorting, icons, the lock screen and the week. No sound.">
+  <source src="/media/work-night-sky.mp4" type="video/mp4" />
+</video>
+
+- **Sleeping apps:** choose which apps stay awake. Every other app sleeps, and so does each new one you install.
+- **The pause:** a planet made of dots grows and shrinks with your breath. Each visit on the same day makes the wait longer.
+- **A way out that takes effort:** skipping means holding a small X, giving a reason, typing a random code and using your fingerprint.
+- **Messages still arrive:** for each app, notifications can always come through, stay silent, wait inside Night Sky or be blocked, also on a schedule.
+- **A quiet home screen:** a few apps on pages you name yourself, with shortcuts to them on the lock screen.
+- **Something nice to look at:** six moving wallpapers, five widgets, and app icons that close their eyes when the app sleeps.
+- **Your week:** when you slip, why, and one small change to try.
+
+## Constraints
+
+> **Constraint:** What you open, and when, is private. Night Sky has no internet permission, so your data cannot leave the phone.
+
+- It uses no accessibility service. That permission can read the whole screen, and some banking apps refuse to run beside it.
+- The pause has to come at once. If the app shows first, the habit has already won.
+- A phone must stay a phone: calls, alarms, settings and the keyboard are never paused.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Open[You open an app] --> Watch[Watcher service]
+    Watch --> Rules{Is it asleep?}
+    Rules -->|No| App[The app]
+    Rules -->|Yes| Pause[Breathing pause]
+    Pause -->|Go in| Pass[Pass for a few minutes]
+    Pass --> App
+    Pause -->|Turn back| Home[Home screen]
+    Pause --> DB[(History on the phone)]
+    DB --> Week[Your week]
+    Notes[Notifications] --> Filter[Rules and quiet times]
+    Filter --> Reach[Through, silent or held]
+```
+
+## How it works
+
+### A pause you cannot outrun
+
+A small service watches which app is in front while the screen is on, and rests when it is off. Going in gives a pass for that one app and a few minutes. Closing the pause and opening the app again continues the same wait, so there is nothing to gain by trying twice.
+
+### Time that cannot be cheated
+
+Waits and passes follow the phone's running time, not its clock. Changing the date or the time zone does not shorten them, and a restart ends every pass.
+
+### One picture, everywhere
+
+The wallpapers, the widgets, the icons and the pause are all drawn by the same dot engine. The breath is one plain function from seconds to size, so the picture and the words always move together.
+
+## Results
+
+> **Result:** On a Nothing Phone (2a), the pause was on the screen within 0.71 seconds in all four timed opens, and within 0.27 seconds in the last two.
+
+It covers the whole day of a phone: the lock screen, the home screen, notifications and the apps behind them.
+
+## Stack
+
+Kotlin and Jetpack Compose, split into four modules: rules, drawing, notifications and the app itself. SQLite for the history, Android's own services for the live wallpaper, the widgets and the notifications. Unit tests and Android lint for the checks.

@@ -13,6 +13,7 @@ const HTML_ROUTES = [
   "/work/mm-fonts-hub",
   "/work/this-portfolio",
   "/work/hti-tike",
+  "/work/night-sky",
   "/notes",
   "/resume",
   "/uses",

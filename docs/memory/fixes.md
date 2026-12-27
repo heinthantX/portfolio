@@ -77,3 +77,7 @@ Fix: a `condition` in `next.config.ts` skips `*.module.css`.
 ## getComputedStyle returns 450ms as .45s (2026-11-07)
 Root cause: `getComputedStyle` can return a custom property `450ms` as `.45s`. Reading only the number misreads the duration.
 Fix: `timing()` in `src/components/site/nav-string.ts` parses the unit before using the value. See `docs/memory/conventions.md` (Nav string timing shares CSS custom properties).
+
+## Live site served an old globals.css (2026-12-28)
+Root cause: Vercel restores `.next/cache`, and Turbopack's build cache kept the `globals.css` from before the phone menu (2026-12-24). New markup shipped without its styles: the unstyled menu canvas grew without end through its ResizeObserver, Chrome on phones painted only half the page, and the menu button had no size. CI builds without that cache, so every test passed.
+Fix: `experimental.turbopackFileSystemCacheForBuild: false` in `next.config.ts`. When live and local differ, compare the deployed CSS with a local build first.

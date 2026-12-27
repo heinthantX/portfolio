@@ -42,3 +42,4 @@
 | Touch scroll and pointercancel | A touch scroll ends in `pointercancel`, not `pointerup`. | fixes.md#a-touch-scroll-ends-in-pointercancel-2026-10-24 |
 | Next page at its footer | Remove scroll snap in the layout-effect cleanup, or phones snap the next page to its footer. | fixes.md#next-page-opened-at-its-footer-on-phones-2026-12-24 |
 | CSS module classes empty | The Turbopack `*.css` rule must skip `*.module.css`. | fixes.md#css-module-classes-were-empty-2026-12-24 |
+| Stale CSS on Vercel | Keep Turbopack's build cache off; Vercel restored an old `globals.css`. Live differs from local: compare the deployed CSS. | fixes.md#live-site-served-an-old-globalscss-2026-12-28 |

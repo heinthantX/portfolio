@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Vercel restores this cache, and it kept serving an old globals.css (docs/memory/fixes.md)
+    turbopackFileSystemCacheForBuild: false,
+  },
   outputFileTracingIncludes: {
     "/opengraph-image": [
       "./node_modules/geist/dist/fonts/geist-sans/Geist-SemiBold.ttf",

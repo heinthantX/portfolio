@@ -37,17 +37,19 @@ It is made for the community: free, without ads or an account. [Download the app
 
 ## What it does
 
-<video className="my-6 mx-auto w-full max-w-xl rounded-md border border-line" controls muted playsInline preload="none" width="1080" height="1080" poster="/media/work-night-sky-film.avif" aria-label="Film of Night Sky: the quiet home screen, the breathing pause, sorting, icons, the lock screen and the week. No sound.">
+<video className="my-6 mx-auto w-full max-w-xl rounded-md border border-line" controls muted playsInline preload="none" width="1080" height="1080" poster="/media/work-night-sky-film.avif" aria-label="Film of Night Sky: the quiet home screen, the moving pictures, the breathing wave, the app list, app shortcuts, the lock screen and the week. No sound.">
   <source src="/media/work-night-sky.mp4" type="video/mp4" />
 </video>
 
 - **Sleeping apps:** choose which apps stay awake. Every other app sleeps, and so does each new one you install.
-- **The pause:** a planet made of dots grows and shrinks with your breath. Each visit on the same day makes the wait longer.
+- **The pause:** water rises over the picture as you breathe in and falls as you breathe out. Each visit on the same day makes the wait longer.
 - **A way out that takes effort:** skipping means holding a small X, giving a reason, typing a random code and using your fingerprint.
 - **Messages still arrive:** for each app, notifications can always come through, stay silent, wait inside Night Sky or be blocked, also on a schedule.
-- **A quiet home screen:** a few apps on pages you name yourself, with shortcuts to them on the lock screen.
-- **Something nice to look at:** six moving wallpapers, five widgets, and app icons that close their eyes when the app sleeps.
-- **Your week:** when you slip, why, and one small change to try.
+- **A quiet home screen:** a few apps on pages you name yourself, your main apps always at the bottom, and widgets from any app. Hold an app for its shortcuts.
+- **Ready before you unlock:** apps, pages and app shortcuts sit on the lock screen, one tap away.
+- **Something nice to look at:** sixteen moving pictures that react to your touch, from a koi pond to a black hole, or your own photo or SVG. The lock screen can have its own.
+- **Icons with a face:** app characters close their eyes when the app sleeps.
+- **Your week:** a line for every day, a table that shows what happened at any time you tap, and one small change to try.
 
 ## Constraints
 
@@ -84,9 +86,13 @@ A small service watches which app is in front while the screen is on, and rests 
 
 Waits and passes follow the phone's running time, not its clock. Changing the date or the time zone does not shorten them, and a restart ends every pass.
 
-### One picture, everywhere
+### Pictures drawn as you watch
 
-The wallpapers, the widgets, the icons and the pause are all drawn by the same dot engine. The breath is one plain function from seconds to size, so the picture and the words always move together.
+No picture is a video. Each one is a small program that runs on the graphics chip and draws every frame, so it stays sharp on any screen and adds little to the app. It draws only while you can see it, and slows down by itself when the phone needs a rest.
+
+### One breath, everywhere
+
+The breath is one plain function from seconds to water level. The same wave runs over every picture, also over your own photo, so the water and the words always move together.
 
 ## Results
 
